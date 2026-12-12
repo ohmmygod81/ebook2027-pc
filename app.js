@@ -4,7 +4,7 @@
    - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261212b';
+const V = '20261212c';
 const BOOK_PARTS = ['book.part1', 'book.part2'];
 const BOOK_BYTES = 31182706;
 const SYURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook.json';
@@ -285,6 +285,7 @@ async function unlock(pw) {
 
 function enterApp() {
   unlocked = true;
+  startIdleWatch();          // 잠금을 풀면 무조작 타이머 시작
   $('#gate').hidden = true;
   $('#bar').hidden = false;
   S.page = clamp(S.page, 1, BOOK.pages);
@@ -305,9 +306,10 @@ function wipeMemory() {
   BOOK.doc = null; BOOK.pages = 0;
 }
 
-function lockNow() {
+function lockNow(reason) {
   if (!unlocked) return;
   unlocked = false;
+  stopIdleWatch();           // 잠금 화면으로 돌아가면 무조작 타이머 정지
   clearInterval(enterApp._t);
   if (syncTimer) clearTimeout(syncTimer);
   closeDrawer();
@@ -319,12 +321,52 @@ function lockNow() {
   S.view = 'lib';
   $('#gate').hidden = false;
   const pw = $('#pw'); if (pw) { pw.value = ''; }
-  setGateMsg('잠갔어요. 메모리에서 책을 지웠습니다.', true);
+  const auto = reason === 'auto';
+  setGateMsg(auto ? '10분 동안 움직임이 없어 자동으로 잠갔어요. 메모리에서 책을 지웠습니다.' : '잠갔어요. 메모리에서 책을 지웠습니다.', true);
   setProgress(null, null);
   gateBusy(false);
   setTimeout(() => { const p = $('#pw'); if (p) p.focus(); }, 60);
-  console.log('[ebook] locked · memory cleared');
+  console.log('[ebook] locked · memory cleared' + (auto ? ' (idle 10min)' : ''));
 }
+
+/* ─────────────────── 10분 무조작 자동 잠금 ─────────────────── */
+/* 잠금을 푼 뒤 10분 동안 마우스·터치·키보드·스크롤 움직임이 없으면 잠그기(lockNow)를 스스로 실행한다.
+   - 이벤트는 초당 1회만 타이머를 다시 걸도록 스로틀링한다(움직임 자체는 매번 기록).
+   - 브라우저가 백그라운드 탭의 setTimeout을 늦추므로 실제 시각(lastActiveAt)으로 다시 판정하고,
+     탭이 다시 보일 때도 지난 시간을 확인해 10분이 넘었으면 바로 잠근다. */
+const IDLE_LOCK_MS = 600000;
+const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'];
+let lastActiveAt = 0;
+let idleTimer = null;
+let idleArmedAt = 0;
+
+function armIdleTimer(ms) {
+  if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+  idleArmedAt = Date.now();
+  idleTimer = setTimeout(idleCheck, Math.max(500, ms == null ? IDLE_LOCK_MS : ms));
+}
+function idleCheck() {
+  idleTimer = null;
+  if (!unlocked) return;
+  const idle = Date.now() - lastActiveAt;
+  if (idle >= IDLE_LOCK_MS) { lockNow('auto'); return; }
+  armIdleTimer(IDLE_LOCK_MS - idle);
+}
+function startIdleWatch() {
+  lastActiveAt = Date.now();
+  armIdleTimer();
+}
+function stopIdleWatch() {
+  if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+}
+function noteActivity() {
+  if (!unlocked) return;
+  const now = Date.now();
+  lastActiveAt = now;
+  if (idleTimer && now - idleArmedAt < 1000) return;   // 잦은 mousemove·scroll로 타이머를 계속 새로 걸지 않는다
+  armIdleTimer();
+}
+function idleRecheck() { stopIdleWatch(); idleCheck(); }
 
 /* ─────────────────────── 페이지 그리기 ─────────────────────── */
 function cacheKey(n, pxw) { return n + '@' + Math.round(pxw); }
@@ -1063,6 +1105,13 @@ function boot() {
   $('#lockBtn').onclick = lockNow;
   $('#drClose').onclick = closeDrawer;
   $$('#drawer [data-close]').forEach(el => el.onclick = closeDrawer);
+
+  /* 무조작 감지: 어디서든(캡처 단계) 움직임을 세고, 탭이 다시 보이면 지난 시간을 확인한다 */
+  ACTIVITY_EVENTS.forEach(ev => document.addEventListener(ev, noteActivity, { passive: true, capture: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (!unlocked || document.visibilityState !== 'visible') return;
+    idleRecheck();
+  });
 
   document.addEventListener('keydown', e => {
     const tag = (e.target && e.target.tagName) || '';
