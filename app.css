@@ -85,34 +85,45 @@ img{max-width:100%}
   .readtools .pzgrp .pzval{min-width:36px}
 }
 
-/* ── 잠금 화면: 404 오류 페이지 위장 ── */
+/* ── 잠금 화면: 404 오류 페이지 위장 (크롬 오류 화면 톤: 고딕체 + 파란 새로고침) ── */
 .gate{
   position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:44px 24px;
   background:var(--paper); overflow:auto;
+  font-family:'Malgun Gothic','Segoe UI','Apple SD Gothic Neo','Noto Sans KR','Noto Sans CJK KR',system-ui,sans-serif;
+  letter-spacing:0;
 }
 .nf{width:min(540px,100%); animation:nfin .18s ease-out}
 @keyframes nfin{from{opacity:0}}
 .nf-num{
-  font-size:clamp(64px,9vw,102px); line-height:.94; font-weight:700; letter-spacing:-.055em;
+  font-family:inherit; font-size:clamp(64px,9vw,102px); line-height:.94; font-weight:700; letter-spacing:-.02em;
   color:var(--ink); user-select:none; -webkit-user-select:none; cursor:default;
 }
-.nf-tt{margin:20px 0 8px; font-size:19px; line-height:1.4; font-weight:700; letter-spacing:-.02em; color:var(--ink)}
-.nf-ds{margin:0; font-size:13.5px; line-height:1.7; color:var(--mut)}
+.nf-tt{margin:20px 0 8px; font-family:inherit; font-size:19px; line-height:1.4; font-weight:700; letter-spacing:-.01em; color:var(--ink)}
+.nf-ds{margin:0; font-family:inherit; font-size:13.5px; line-height:1.7; color:var(--mut)}
 .nf-line{height:1px; margin:30px 0 15px; background:var(--line)}
-.nf-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:11.5px; line-height:1.6; letter-spacing:.01em; color:var(--mut)}
+.nf-code{font-family:inherit; font-size:12px; line-height:1.6; letter-spacing:.01em; color:var(--mut)}
+.nf-actions{margin-top:26px}
+.nf-reload{
+  display:inline-block; border:0; border-radius:4px; background:#1a73e8; color:#ffffff;
+  padding:8px 18px; font-family:inherit; font-size:13px; font-weight:500; letter-spacing:0;
+  line-height:1.2; cursor:pointer; box-shadow:0 1px 2px rgba(60,64,67,.18)
+}
+.nf-reload:hover{background:#1557b0}
+.nf-reload:active{background:#134da0}
+.nf-reload:focus-visible{outline:2px solid #1a73e8; outline-offset:2px}
 .nf-unlock{margin-top:16px; animation:nfdrop .16s ease-out}
 @keyframes nfdrop{from{opacity:0;transform:translateY(-3px)}}
 .nf-unlock form{display:flex; align-items:center; gap:8px; max-width:330px}
 #pw{
   flex:1 1 auto; min-width:0; height:38px; padding:0 12px; border:1px solid var(--line); border-radius:9px;
-  background:var(--card); color:var(--ink); font-size:14px; letter-spacing:.15em; outline:none;
+  background:var(--card); color:var(--ink); font-family:inherit; font-size:14px; letter-spacing:.15em; outline:none;
   transition:border-color .12s,box-shadow .12s
 }
 #pw::placeholder{color:var(--mut); letter-spacing:.14em}
 #pw:focus{border-color:#C9C8CE; box-shadow:0 0 0 3px rgba(30,20,15,.05)}
 .nf-go{
   flex:0 0 auto; height:38px; padding:0 15px; border:1px solid var(--line); border-radius:9px;
-  background:var(--card); color:var(--ink); font-size:13px; font-weight:700; cursor:pointer
+  background:var(--card); color:var(--ink); font-family:inherit; font-size:13px; font-weight:700; cursor:pointer
 }
 .nf-go:hover{background:var(--line2)}
 .nf-go:disabled{opacity:.5; cursor:default}
