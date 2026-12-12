@@ -1,0 +1,91 @@
+/* 📝 과년도 기출 (2019~2026 · 22회차 · 2,200문제) — PC 판
+   전자책 app.css 의 색·카드 규칙을 그대로 쓰고, PC 화면에 맞는 것만 더한다.
+   - 문제 카드: #cxlist 에 .qgrid 를 함께 줘서 기출 화면과 같은 다단(1440=2열 · 1920=3열)
+   - 회차 목록: 22개 카드를 2열 → 넓은 화면 3열로
+   - 필터 칩은 가로 스크롤 대신 줄바꿈(마우스로 다 보이게) */
+
+/* 화면 여백 */
+#stage.view-cbt,#stage.view-ex{padding:0 0 60px}
+
+/* 서재 메뉴 */
+.cx-sech{margin-top:32px}
+.cx-entry{width:100%}
+.cx-quick{display:flex;gap:8px;padding:12px 0 2px;flex-wrap:wrap}
+.cx-quick .fchip{cursor:pointer}
+
+/* 회차 목록 */
+.cx-stats{display:flex;gap:28px;margin:4px 0 18px;padding:15px 0;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
+.cx-stats div{flex:1 1 0}
+.cx-stats b{display:block;font-size:26px;font-weight:900;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.cx-stats span{font-size:12px;color:var(--mut)}
+.cx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+@media (min-width:1400px){ .cx-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px} }
+.cx-round{
+  display:block;width:100%;text-align:left;cursor:pointer;
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:13px 15px 14px;box-shadow:0 1px 1px rgba(60,40,35,.03);font:inherit;color:inherit;
+  transition:border-color .12s ease,box-shadow .12s ease,transform .08s ease;
+}
+.cx-round:hover{border-color:#D6CAC5;box-shadow:0 8px 24px -18px rgba(60,40,35,.35)}
+.cx-round:active{transform:scale(.997)}
+.cx-round.has{border-color:var(--line)}
+.cx-rtop{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.cx-rtop b{font-size:15.5px;font-weight:800;letter-spacing:-.02em}
+.cx-rpct{font-size:12.5px;font-weight:800;color:var(--coral);font-variant-numeric:tabular-nums}
+.cx-rsub{display:block;font-size:11.5px;color:var(--mut);margin-top:3px;font-variant-numeric:tabular-nums}
+.cx-round .mini-bar{display:block;margin-top:9px}
+
+/* 회차 풀이 머리 */
+.cx-fbar{display:block;margin:0 0 4px}
+.cx-fbar .cyclebar{display:flex;align-items:center;gap:10px;padding:0 0 8px;flex-wrap:wrap}
+.cx-fbar .cx-cycseg{flex:0 1 auto;display:flex;max-width:560px;min-width:0}
+.cx-fbar .cx-cycseg button{flex:1 1 0;min-width:64px}
+.cx-fbar .filters{flex-wrap:wrap;overflow:visible;padding:2px 0 4px}
+.cx-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 4px}
+.cx-nav .btn{flex:0 1 240px;justify-content:center;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cx-nav span{flex:0 0 auto}
+
+/* 문제 카드 — 전자책 기출과 같은 모양, 과년도 데이터용 내용만 (#cxlist 가 .qgrid) */
+.cxq .qtext img,.cxq .chs img,.cxq .cx-exp img{
+  max-width:100%;height:auto;display:block;margin:10px auto;max-height:min(38vh,420px);
+}
+.cxq math{font-size:1.02em;display:inline-block;max-width:100%;vertical-align:baseline}
+.cxq math svg{max-width:none}
+.cxq .cx-exp{margin-top:8px;font-size:15px;line-height:1.68;color:var(--ink2)}
+.cxq .cx-exp p{margin:6px 0}
+.cxq .cx-exp img{margin:10px auto}
+.cx-tip{
+  margin-top:10px;padding:10px 12px;border-radius:11px;background:var(--pink2);
+  font-size:13.5px;line-height:1.6;color:var(--ink2);
+}
+.cx-tip b{color:var(--coral);font-weight:800;margin-right:6px;font-size:11.5px;letter-spacing:.02em}
+.cx-tip span{display:inline}
+.cx-memo{display:flex;align-items:center;gap:8px;margin-top:11px;padding-top:10px;border-top:1px dashed var(--line)}
+.cx-memo .lb{font-size:10.5px;font-weight:800;color:var(--mut);letter-spacing:.02em;flex:0 0 auto}
+.cx-memo input{
+  flex:1 1 auto;min-width:0;font:inherit;font-size:13px;color:var(--ink);
+  background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:7px 10px;
+}
+.cx-memo input::placeholder{color:var(--mut)}
+.cx-memo input:focus{outline:none;border-color:var(--coral)}
+
+/* 오답노트 범위 탭 */
+.cx-wtabs{display:inline-flex;gap:6px;margin:0 0 12px;max-width:100%}
+.cx-wtabs button{
+  min-width:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:700;
+  padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.cx-wtabs button:hover{background:var(--pink2);border-color:var(--pink)}
+.cx-wtabs button.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.cx-wtabs button.on:hover{background:var(--ink);border-color:var(--ink)}
+:root.dark .cx-wtabs button.on{background:var(--coral);border-color:var(--coral);color:#fff}
+.cx-wtabs button em{font-style:normal;font-size:11px;opacity:.72;margin-left:4px;font-variant-numeric:tabular-nums}
+.cx-wrong .filters{flex-wrap:wrap;overflow:visible}
+.cx-wrong .qgrid{margin-bottom:6px}
+
+@media (max-width:900px){
+  .cx-grid{grid-template-columns:1fr}
+  .cx-stats b{font-size:21px}
+  .cx-nav .btn{flex:1 1 0}
+}

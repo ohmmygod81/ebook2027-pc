@@ -4,7 +4,7 @@
    - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 인쇄 · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261213g';
+const V = '20261213h';
 const SYURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook.json';
 /* 마지막 학습 위치 전용 칸 — 아이폰·아이패드·PC가 같은 칸을 함께 쓴다.
    책 내용·비밀번호는 절대 저장하지 않고 { view, page, unitId, qid, cyc, updatedAt }만 둔다 */
@@ -166,11 +166,17 @@ let navTick = 0;
 
 function posSnapshot() {
   if (S.view === 'set') return null;
+  /* 과년도 기출(회차 목록 cbt · 회차 풀이 ex)은 보던 회차를 ex 에 함께 적어 어느 기기에서든 이어 본다 */
+  if (S.view === 'cbt' || S.view === 'ex') {
+    const x = window.CBT ? CBT.snapshot() : null;
+    if (!x) return null;
+    return { view: S.view, page: S.page, unitId: '', ex: x.ex, qid: S.lastQid || '', cyc: S.cycle, spreadMode: S.spread, updatedAt: Date.now() };
+  }
   const o = { view: S.view, page: S.page, unitId: '', qid: S.lastQid || '', cyc: S.cycle, spreadMode: S.spread, updatedAt: Date.now() };
   if (S.view === 'quiz') { o.unitId = S.part || ''; const p = PART[S.part]; if (p) o.page = p.start; }
   return o;
 }
-const posSignature = o => [o.view, o.page, o.unitId, o.qid, o.cyc].join('|');
+const posSignature = o => [o.view, o.page, o.unitId, o.qid, o.cyc, o.ex || ''].join('|');
 
 function schedulePosSave(delay) {
   if (S.view === 'set') return;
@@ -222,7 +228,7 @@ function markQuizPos(qid) {
 /* 스크롤로 지나간 마지막 문제 카드를 위치로 (기출·오답노트) */
 let quizScrollTimer = null;
 function trackQuizPos() {
-  if (S.view !== 'quiz' && S.view !== 'wrong') return;
+  if (S.view !== 'quiz' && S.view !== 'wrong' && S.view !== 'ex') return;
   const cards = $$('.qcard');
   if (!cards.length) return;
   const bar = $('#bar');
@@ -264,6 +270,17 @@ async function resumePosition() {
     /* 카드가 늦게 자리 잡는 경우를 위해 한 번 더 맞춘다 */
     if (o.qid) { setTimeout(() => scrollToQid(o.qid), 60); setTimeout(() => scrollToQid(o.qid), 400); setTimeout(() => scrollToQid(o.qid), 900); }
     toast(`${SUBJ_NAME[sk] || ''} PART ${pad2(p.no)} 기출부터 이어서 봅니다`);
+    return;
+  }
+  if (o.view === 'cbt' || o.view === 'ex') {
+    const r = window.CBT ? CBT.applyPos(o) : null;      /* ex 회차를 먼저 정한 뒤 화면을 그린다 */
+    if (!r) return;
+    S.view = o.view; S.lastQid = o.qid || '';
+    posHoldUntil = Date.now() + 3000;
+    render();
+    posSig = posSignature(posSnapshot());
+    if (o.qid) { setTimeout(() => scrollToQid(o.qid), 60); setTimeout(() => scrollToQid(o.qid), 400); setTimeout(() => scrollToQid(o.qid), 900); }
+    toast(r.msg);
     return;
   }
   if (o.view === 'wrong') {
@@ -548,11 +565,13 @@ function render() {
   else if (S.view === 'read') stage.innerHTML = viewRead();
   else if (S.view === 'quiz') stage.innerHTML = viewQuizSec();
   else if (S.view === 'wrong') stage.innerHTML = viewWrong();
+  else if (S.view === 'cbt') stage.innerHTML = CBT.viewRounds();
+  else if (S.view === 'ex') stage.innerHTML = CBT.viewExam();
   else if (S.view === 'set') stage.innerHTML = viewSet();
   window.scrollTo(0, 0);
   afterRender();
   /* 다른 기기 위치로 연 직후 동기화 등으로 다시 그려질 때 그 자리를 지킨다 */
-  if (posHoldUntil > Date.now() && S.lastQid && (S.view === 'quiz' || S.view === 'wrong')) {
+  if (posHoldUntil > Date.now() && S.lastQid && (S.view === 'quiz' || S.view === 'wrong' || S.view === 'ex')) {
     setTimeout(() => scrollToQid(S.lastQid), 80);
   }
 }
@@ -595,9 +614,12 @@ function afterRender() {
     if (bp) bp.hidden = true;
     renderQuizList();
   } else if (S.view === 'wrong') { bar.textContent = '오답노트'; if (bp) bp.hidden = true; }
+  else if (S.view === 'cbt') { bar.textContent = '과년도 기출'; if (bp) bp.hidden = true; }
+  else if (S.view === 'ex') { bar.textContent = CBT.examTitle(); if (bp) bp.hidden = true; }
   else if (S.view === 'set') { bar.textContent = '설정'; if (bp) bp.hidden = true; }
   else { bar.textContent = '전기기사 필기 치트키'; if (bp) bp.hidden = true; }
   bindCommon();
+  if (window.CBT) CBT.after();          /* 과년도 회차 풀이는 그릴 때 목록을 채운다 */
 }
 
 /* ── 서재 ── */
@@ -633,6 +655,8 @@ function viewLib() {
       </div>
     </div>
     ${BOOK.doc ? '' : pdfMissingCard()}
+    ${window.CBT ? CBT.libSection() : ''}
+
     <div class="sec-h"><b>과목</b><span class="rule"></span><span class="subj-pct" id="syncState">${escapeHtml(syncLabel)}</span></div>
     <div class="lib-grid">${subs}</div>
   </div>`;
@@ -825,6 +849,7 @@ function renderQuizList() {
 
 /* ── 오답노트 ── */
 function viewWrong() {
+  if (window.CBT && CBT.wrongScope() === 'cbt') return CBT.wrongView();
   const f = S.filters['__wrong'] || 'wrong';
   const cyc = f.charAt(0) === 'c' ? parseInt(f.slice(1), 10) : 0;
   const picked = QALL.filter(q => {
@@ -854,11 +879,13 @@ function viewWrong() {
     });
   }
   return `<div class="quiz-sec">
-    <div class="quiz-hd"><span class="kh">오답</span><h2>오답노트</h2><span class="cnt">${picked.length}문제</span></div>
+    <div class="quiz-hd"><span class="kh">오답</span><h2>오답노트</h2><span class="cnt">${picked.length + (window.CBT && CBT.wrongScope() === 'both' ? CBT.wrongTotal() : 0)}문제</span></div>
     <div class="quiz-sub">틀린 문제(✕)와 애매한 문제(△)를 함께 모아 이어서 풀 수 있어요.</div>
+    ${window.CBT ? CBT.wrongTabs() : ''}
     <div class="filters">${chips}</div>
     ${CYC_LEGEND}
     ${body}
+    ${window.CBT && CBT.wrongScope() === 'both' ? CBT.wrongBody() : ''}
   </div>`;
 }
 
@@ -921,6 +948,7 @@ function bindCommon() {
     openPage(p.start);
   });
   $$('.cyclebar .seg button').forEach(b => b.onclick = () => {
+    if (!b.dataset.cy) return;                      /* 과년도 기출 싸이클은 cbt.js가 맡는다 */
     S.cycle = parseInt(b.dataset.cy, 10);
     $$('.cyclebar .seg button').forEach(x => x.classList.toggle('on', x === b));
     refreshFilterCounts();
@@ -1177,6 +1205,16 @@ S.q = {};
 S.stars = {};
 
 async function boot() {
+  if (window.CBT) CBT.init({
+    store: 'local',                               /* 전용 PC: 이 브라우저에도 저장해 인터넷 없이도 연다 */
+    getCycle: () => S.cycle,
+    setCycle: n => { S.cycle = n; },
+    view: () => S.view,
+    setView: v => { navTick++; closeDrawer(); S.view = v; render(); schedulePosSave(); },
+    render: () => render(),
+    saveState: () => { },
+    toast: m => toast(m)
+  });
   document.title = '전기기사 치트키 2027 · PC';
   $('#homeBtn').onclick = goHome;
   $('#tocBtn').onclick = openDrawer;
@@ -1241,7 +1279,7 @@ async function boot() {
   render();
   /* 3) 회독 기록·보던 자리 동기화 */
   syncPull();
-  if (BOOK.doc) resumePosition();
+  resumePosition();     /* PDF를 아직 등록하지 않았어도 기출·과년도 기출 자리로는 이어서 연다(이론 쪽은 안에서 걸러진다) */
   clearInterval(boot._t);
   boot._t = setInterval(() => { if (document.visibilityState === 'visible') syncPull(); }, 60000);
 }
