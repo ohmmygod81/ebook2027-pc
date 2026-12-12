@@ -4,7 +4,7 @@
    - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261213e';
+const V = '20261213f';
 /* 책 원본(31MB)은 내용이 그대로라 따로 잡아 둔 버전을 쓴다 — 앱만 고칠 때마다 다시 받지 않도록 */
 const BOOKV = '20261213a';
 const BOOK_PARTS = ['book.part1', 'book.part2'];
