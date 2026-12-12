@@ -4,7 +4,7 @@
    - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261212c';
+const V = '20261212d';
 const BOOK_PARTS = ['book.part1', 'book.part2'];
 const BOOK_BYTES = 31182706;
 const SYURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook.json';
