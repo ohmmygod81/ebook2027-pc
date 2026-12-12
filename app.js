@@ -1,14 +1,10 @@
-/* 2027 전기기사 필기 치트키 · PC용 2쪽 펼침 전자책
-   - 첫 화면 비밀번호 → 분할 암호문(book.part*) 내려받기 → 브라우저 메모리에서만 복호화
-   - PDF 바이트·페이지 그림은 메모리에만 둔다. 잠그기를 누르면 모두 지운다.
-   - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
+/* 2027 전기기사 필기 치트키 · 전용 PC용 2쪽 펼침 전자책
+   - 첫 화면 잠금 없음: 바로 서재가 열린다.
+   - 유료 PDF는 공개 저장소에 올리지 않고, 이 PC 브라우저(IndexedDB 'ebook_pdf')에 한 번만 등록해 둔다.
+   - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 인쇄 · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261213f';
-/* 책 원본(31MB)은 내용이 그대로라 따로 잡아 둔 버전을 쓴다 — 앱만 고칠 때마다 다시 받지 않도록 */
-const BOOKV = '20261213a';
-const BOOK_PARTS = ['book.part1', 'book.part2'];
-const BOOK_BYTES = 31182706;
+const V = '20261213g';
 const SYURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook.json';
 /* 마지막 학습 위치 전용 칸 — 아이폰·아이패드·PC가 같은 칸을 함께 쓴다.
    책 내용·비밀번호는 절대 저장하지 않고 { view, page, unitId, qid, cyc, updatedAt }만 둔다 */
@@ -40,11 +36,10 @@ const S = {
   fontScale: 1,
   cycle: 1,
   filters: {},
-  spread: 2,            // 1 | 2
+  spread: 2,            // 1 | 2 | 3 (한 화면에 펼칠 쪽 수)
   zoom: 1,              // 1 = 화면맞춤
   lastQid: ''           // 마지막으로 보던·누른 문제 (이어보기)
 };
-let unlocked = false;
 let syncTimer = null;
 let syncLabel = '동기화 대기';
 
@@ -121,7 +116,6 @@ function overall() {
 /* ─────────────────────── Firebase 동기화 ─────────────────────── */
 function scheduleSync() { if (syncTimer) clearTimeout(syncTimer); syncTimer = setTimeout(syncPut, 1200); }
 async function syncPut() {
-  if (!unlocked) return;
   try {
     /* 보내기 전에 서버 값을 먼저 읽어 더 새로운 기록(다른 기기에서 방금 푼 것)을 합친다 */
     await mergeFromServer();
@@ -179,13 +173,12 @@ function posSnapshot() {
 const posSignature = o => [o.view, o.page, o.unitId, o.qid, o.cyc].join('|');
 
 function schedulePosSave(delay) {
-  if (!unlocked || S.view === 'set') return;
+  if (S.view === 'set') return;
   if (posTimer) clearTimeout(posTimer);
   posTimer = setTimeout(posSave, delay == null ? 800 : delay);   /* 0.8초 디바운스 */
 }
 async function posSave() {
   posTimer = null;
-  if (!unlocked) return;
   const o = posSnapshot();
   if (!o) return;
   const sig = posSignature(o);
@@ -229,7 +222,7 @@ function markQuizPos(qid) {
 /* 스크롤로 지나간 마지막 문제 카드를 위치로 (기출·오답노트) */
 let quizScrollTimer = null;
 function trackQuizPos() {
-  if (!unlocked || (S.view !== 'quiz' && S.view !== 'wrong')) return;
+  if (S.view !== 'quiz' && S.view !== 'wrong') return;
   const cards = $$('.qcard');
   if (!cards.length) return;
   const bar = $('#bar');
@@ -243,14 +236,15 @@ function trackQuizPos() {
 async function resumePosition() {
   const tick = navTick;
   const o = await posLoad();
-  if (!o || !unlocked || navTick !== tick || S.view !== 'lib') return;
+  if (!o || navTick !== tick || S.view !== 'lib') return;
   const cyc = parseInt(o.cyc, 10);
   if (cyc >= 1 && cyc <= 5) S.cycle = cyc;
   posMuteUntil = Date.now() + 2000;
   if (o.view === 'read') {
+    if (!BOOK.doc) { posSig = posSignature(posSnapshot()); return; }   /* PDF 등록 전이면 서재에 머문다 */
     const p = clamp(parseInt(o.page, 10) || 1, 1, BOOK.pages);
     const sp = parseInt(o.spreadMode, 10);
-    if (sp === 1 || sp === 2) S.spread = sp;
+    if (sp >= 1 && sp <= 3) S.spread = sp;
     S.page = p; S.view = 'read';
     posHoldUntil = Date.now() + 3000;
     render();
@@ -284,249 +278,124 @@ async function resumePosition() {
   posSig = posSignature(posSnapshot());
 }
 
-/* ─────────────────────── PDF: 받기 · 복호화 ─────────────────────── */
-const BOOK = { doc: null, pages: 0, w: 595, h: 842 };
+/* ─────────────────────── PDF: 이 PC에 한 번만 등록 ───────────────────────
+   유료 교재 PDF는 공개 GitHub 저장소에 올리지 않는다. 아이패드·아이폰판과 같이
+   이 PC 브라우저의 IndexedDB('ebook_pdf')에 파일을 한 번만 넣어 두고, 그 다음부터는
+   비밀번호 없이 바로 연다. 파일은 이 기기 밖으로 나가지 않는다. */
+const BOOK = { doc: null, pages: TOTAL_PAGES_DATA, w: 595, h: 842 };
 const cache = new Map();      // key "n@px" -> canvas (메모리에만)
 const CACHE_MAX = 8;
 let drawToken = 0;
 
-function setGateMsg(msg, ok) {
-  const el = $('#gateMsg');
-  if (!el) return;
-  el.textContent = msg || '';
-  el.classList.toggle('ok', !!ok);
-}
-
-/* ── 404 위장 잠금 화면 ──
-   첫 화면은 입력칸이 없는 평범한 404 페이지다. 404 숫자를 더블클릭하면 그 아래에
-   비밀번호 칸이 조용히 나타나고, Esc 또는 다시 더블클릭하면 숨겨진다. */
-let nfOpen = false;
-function gateOpenField() {
-  const box = $('#nfUnlock'), pw = $('#pw');
-  if (!box) return;
-  nfOpen = true;
-  box.hidden = false;
-  setGateMsg('');
-  if (pw) { pw.value = ''; try { pw.focus({ preventScroll: true }); } catch (e) { pw.focus(); } }
-}
-function gateCloseField() {
-  const box = $('#nfUnlock'), pw = $('#pw');
-  nfOpen = false;
-  if (box) box.hidden = true;
-  if (pw) { pw.value = ''; pw.blur(); }
-  setGateMsg('');
-}
-function gateToggleField() { if (nfOpen) gateCloseField(); else gateOpenField(); }
-
-function setProgress(pct, text) {
-  const box = $('#gateProg'), fill = $('#gpFill'), tx = $('#gpText');
-  if (!box) return;
-  if (pct == null && text == null) { box.hidden = true; return; }
-  box.hidden = false;
-  if (pct != null) fill.style.width = clamp(pct, 0, 100).toFixed(1) + '%';
-  if (text != null) tx.textContent = text;
-}
-function gateBusy(on) {
-  const btn = $('#openBtn'), pw = $('#pw');
-  if (btn) { btn.disabled = on; btn.textContent = on ? '확인 중…' : '확인'; }
-  if (pw) pw.disabled = on;
-}
-
-async function fetchBook() {
-  const loaded = new Array(BOOK_PARTS.length).fill(0);
-  const totals = new Array(BOOK_PARTS.length).fill(0);
-  const report = () => {
-    const got = loaded.reduce((a, b) => a + b, 0);
-    const tot = totals.reduce((a, b) => a + b, 0) || BOOK_BYTES;
-    setProgress(got / tot * 100, `불러오는 중… ${Math.round(got / tot * 100)}%  (${(got / 1048576).toFixed(1)}MB / ${(tot / 1048576).toFixed(1)}MB)`);
+const DB = (() => {
+  let dbp = null;
+  const open = () => {
+    if (dbp) return dbp;
+    dbp = new Promise((res, rej) => {
+      const rq = indexedDB.open('ebook_pdf', 1);
+      rq.onupgradeneeded = () => {
+        const db = rq.result;
+        if (!db.objectStoreNames.contains('files')) db.createObjectStore('files');
+        if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+      };
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => rej(rq.error);
+    });
+    return dbp;
   };
-  report();
-  const chunks = await Promise.all(BOOK_PARTS.map(async (name, i) => {
-    const res = await fetch(`${name}?v=${BOOKV}`, { cache: 'force-cache' });
-    if (!res.ok) throw new Error(`문서를 불러오지 못했어요 (${name}: HTTP ${res.status})`);
-    const len = Number(res.headers.get('content-length')) || 0;
-    totals[i] = len;
-    if (!res.body || !res.body.getReader) {
-      const buf = new Uint8Array(await res.arrayBuffer());
-      loaded[i] = buf.length; totals[i] = buf.length || 1; report();
-      return buf;
-    }
-    const reader = res.body.getReader();
-    const parts = [];
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      parts.push(value);
-      loaded[i] += value.length;
-      if (!totals[i]) totals[i] = Math.max(loaded[i], BOOK_BYTES * (i + 1) / BOOK_PARTS.length);
-      report();
-    }
-    if (!totals[i]) totals[i] = loaded[i] || 1;
-    const out = new Uint8Array(loaded[i]);
-    let off = 0;
-    for (const p of parts) { out.set(p, off); off += p.length; }
-    return out;
-  }));
-  let total = 0;
-  for (const c of chunks) total += c.length;
-  const all = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) { all.set(c, off); off += c.length; }
-  return all;
+  const store = async (s, m) => (await open()).transaction(s, m).objectStore(s);
+  const wrap = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  return {
+    get: async (s, k) => wrap((await store(s, 'readonly')).get(k)),
+    put: async (s, v, k) => wrap((await store(s, 'readwrite')).put(v, k)),
+    del: async (s, k) => wrap((await store(s, 'readwrite')).delete(k))
+  };
+})();
+
+async function openPdfFromBuffer(buf) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
+  const doc = await pdfjsLib.getDocument({ data: buf, isEvalSupported: false }).promise;
+  const first = await doc.getPage(1);
+  const vp = first.getViewport({ scale: 1 });
+  first.cleanup();
+  return { doc, w: vp.width, h: vp.height };
 }
 
-function parseEnc(buf) {
-  if (buf.length < 41) throw new Error('문서가 손상되었어요');
-  const magic = String.fromCharCode.apply(null, buf.subarray(0, 8));
-  if (magic !== 'EBOOKENC') throw new Error('문서 형식이 맞지 않아요');
-  const iters = (buf[8] * 16777216) + (buf[9] * 65536) + (buf[10] * 256) + buf[11];
-  if (!iters || iters > 5000000) throw new Error('문서 형식이 맞지 않아요');
-  return { iters, salt: buf.subarray(12, 28), iv: buf.subarray(28, 40), ct: buf.subarray(40) };
-}
-async function deriveKey(pw, salt, iters) {
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt, iterations: iters, hash: 'SHA-256' },
-    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']
-  );
-}
-
-async function unlock(pw) {
-  if (!pw) { $('#pw').focus(); return false; }
-  gateBusy(true);
-  setGateMsg('');
-  setProgress(0, '불러오는 중… 0%');
-  const t0 = performance.now();
-  try {
-    const enc = await fetchBook();
-    const pkt = parseEnc(enc);
-    setProgress(100, '확인하는 중…');
-    const key = await deriveKey(pw, pkt.salt, pkt.iters);
-    let plain;
-    try {
-      plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: pkt.iv }, key, pkt.ct);
-    } catch (e) {
-      setProgress(null, null);
-      setGateMsg('코드를 확인해 주세요');
-      gateBusy(false);
-      $('#pw').select();
-      return false;
-    }
-    setProgress(100, '여는 중…');
-    const bytes = new Uint8Array(plain);
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
-    const doc = await pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
-    const first = await doc.getPage(1);
-    const vp = first.getViewport({ scale: 1 });
-    BOOK.w = vp.width; BOOK.h = vp.height;
-    first.cleanup();
-    BOOK.doc = doc; BOOK.pages = doc.numPages;
-    console.log(`[ebook] unlock ok · ${doc.numPages}쪽 · ${((performance.now() - t0) / 1000).toFixed(1)}s`);
-    setProgress(null, null);
-    gateBusy(false);
-    enterApp();
-    return true;
-  } catch (e) {
-    console.warn('unlock fail', e);
-    setProgress(null, null);
-    setGateMsg(e && e.message ? e.message : '열지 못했어요. 다시 시도해 주세요.');
-    gateBusy(false);
-    return false;
-  }
-}
-
-function enterApp() {
-  unlocked = true;
-  startIdleWatch();          // 잠금을 풀면 무조작 타이머 시작
-  gateCloseField();
-  $('#gate').hidden = true;
-  $('#bar').hidden = false;
-  document.title = '검색';
+function attachBook(doc, w, h) {
+  BOOK.doc = doc;
+  BOOK.pages = doc.numPages || TOTAL_PAGES_DATA;
+  if (w > 0) BOOK.w = w;
+  if (h > 0) BOOK.h = h;
   S.page = clamp(S.page, 1, BOOK.pages);
-  S.view = 'lib';
-  S.lastQid = '';
-  posSig = '';
-  document.documentElement.classList.toggle('dark', S.theme === 'dark');
-  render();
-  syncPull();
-  resumePosition();          // 서버에 기억해 둔 마지막 쪽으로 이어보기
-  clearInterval(enterApp._t);
-  enterApp._t = setInterval(() => { if (unlocked && document.visibilityState === 'visible') syncPull(); }, 60000);
 }
 
-/* ─────────────────────── 메모리 지우기(잠그기) ─────────────────────── */
-function wipeMemory() {
+function wipePages() {
   drawToken++;
   cache.forEach(c => { try { c.width = 0; c.height = 0; } catch (e) { } });
   cache.clear();
-  try { if (BOOK.doc) BOOK.doc.destroy(); } catch (e) { }
-  BOOK.doc = null; BOOK.pages = 0;
 }
 
-function lockNow(reason) {
-  if (!unlocked) return;
-  unlocked = false;
-  stopIdleWatch();           // 잠금 화면으로 돌아가면 무조작 타이머 정지
-  clearInterval(enterApp._t);
-  if (syncTimer) clearTimeout(syncTimer);
-  if (posTimer) { clearTimeout(posTimer); posTimer = null; }
-  const rt = $('#readTools'); if (rt) rt.hidden = true;
-  closeDrawer();
-  wipeMemory();
-  /* 화면에 남은 캔버스·미리보기·기록까지 지운다 */
-  const st = $('#stage'); if (st) st.innerHTML = '';
-  const bar = $('#bar'); if (bar) bar.hidden = true;
-  S.q = {}; S.stars = {}; S.part = null; S.page = 1; S.filters = {}; S.cycle = 1; S.lastQid = '';
-  S.view = 'lib';
-  document.documentElement.classList.remove('dark');   // 잠금 화면은 항상 평범한 흰 404 페이지
-  $('#gate').hidden = false;
-  document.title = '404 Not Found';
-  $('#nfUnlock').hidden = true;
-  nfOpen = false;
-  setGateMsg('');
-  setProgress(null, null);
-  gateBusy(false);
-  console.log('[ebook] locked · memory cleared' + (reason === 'auto' ? ' (idle 10min)' : ''));
+/* 저장해 둔 PDF가 있으면 연다 (없으면 null) */
+async function loadStoredBook() {
+  try {
+    const meta = await DB.get('meta', 'pdfmeta').catch(() => null);
+    const buf = await DB.get('files', 'pdf').catch(() => null);
+    if (!buf) return null;
+    const t0 = performance.now();
+    const { doc, w, h } = await openPdfFromBuffer(buf);
+    attachBook(doc, w, h);
+    console.log(`[ebook] pdf open · ${doc.numPages}쪽${meta && meta.name ? ' · ' + meta.name : ''} · ${((performance.now() - t0) / 1000).toFixed(1)}s`);
+    return doc;
+  } catch (e) {
+    console.warn('stored pdf open fail', e);
+    toast('저장된 PDF를 열지 못했어요. 다시 등록해 주세요');
+    return null;
+  }
 }
 
-/* ─────────────────── 10분 무조작 자동 잠금 ─────────────────── */
-/* 잠금을 푼 뒤 10분 동안 마우스·터치·키보드·스크롤 움직임이 없으면 잠그기(lockNow)를 스스로 실행한다.
-   - 이벤트는 초당 1회만 타이머를 다시 걸도록 스로틀링한다(움직임 자체는 매번 기록).
-   - 브라우저가 백그라운드 탭의 setTimeout을 늦추므로 실제 시각(lastActiveAt)으로 다시 판정하고,
-     탭이 다시 보일 때도 지난 시간을 확인해 10분이 넘었으면 바로 잠근다. */
-const IDLE_LOCK_MS = 600000;
-const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'];
-let lastActiveAt = 0;
-let idleTimer = null;
-let idleArmedAt = 0;
+/* PDF 파일 등록 — 이 PC 브라우저에만 저장한다 */
+async function handleFile(file) {
+  if (!file) return;
+  if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') { toast('PDF 파일이 아니에요'); return; }
+  toast('PDF를 읽는 중…');
+  try {
+    const buf = await file.arrayBuffer();
+    /* pdf.js는 넘긴 ArrayBuffer를 워커로 넘기며 비워 버리므로, 저장을 먼저 하고 연다 */
+    await DB.put('files', buf, 'pdf');
+    const { doc, w, h } = await openPdfFromBuffer(buf);
+    await DB.put('meta', { name: file.name, pageCount: doc.numPages, ts: Date.now() }, 'pdfmeta');
+    if (BOOK.doc && BOOK.doc !== doc) { try { BOOK.doc.destroy(); } catch (e) { } }
+    wipePages();
+    attachBook(doc, w, h);
+    render();
+    schedulePosSave();
+    toast(`PDF 연결 완료 · ${doc.numPages}쪽`);
+  } catch (e) {
+    console.error(e);
+    /* 열지 못한 파일은 저장하지 않는다 */
+    try { await DB.del('files', 'pdf'); await DB.del('meta', 'pdfmeta'); } catch (_) { }
+    toast('PDF를 열지 못했어요. 다른 파일로 다시 시도해 주세요');
+  } finally {
+    const inp = $('#pdfInput');
+    if (inp) inp.value = '';
+  }
+}
 
-function armIdleTimer(ms) {
-  if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
-  idleArmedAt = Date.now();
-  idleTimer = setTimeout(idleCheck, Math.max(500, ms == null ? IDLE_LOCK_MS : ms));
+/* PDF가 아직 없을 때 서재·이론 화면에 보여 주는 등록 안내 */
+function pdfMissingCard(compact) {
+  return `<div class="pdfmissing${compact ? ' compact' : ''}">
+    <div class="pm-kick">치트키 27년 개정판 PDF</div>
+    <h3 class="pm-title">PDF 파일 등록</h3>
+    <p class="pm-body">가지고 계신 <b>전기기사_필기_치트키_27년개정_여백제거판.pdf</b>를 이 PC에서 <b>한 번만</b> 고르면 됩니다.
+      파일은 이 PC 브라우저에만 저장되고 서버로 올라가지 않으며, 다음 접속부터는 비밀번호 없이 바로 2쪽 펼침으로 열립니다.</p>
+    <ul class="pm-list">
+      <li>서버 업로드 없음 — PDF는 <b>이 PC 안에만</b> 남습니다.</li>
+      <li>등록은 한 번이면 되고, 설정에서 다른 파일로 다시 고를 수 있어요.</li>
+      <li>브라우저 데이터를 지우면 다시 등록해야 합니다.</li>
+    </ul>
+    <button class="btn primary" data-pdf-pick>PDF 파일 고르기</button>
+  </div>`;
 }
-function idleCheck() {
-  idleTimer = null;
-  if (!unlocked) return;
-  const idle = Date.now() - lastActiveAt;
-  if (idle >= IDLE_LOCK_MS) { lockNow('auto'); return; }
-  armIdleTimer(IDLE_LOCK_MS - idle);
-}
-function startIdleWatch() {
-  lastActiveAt = Date.now();
-  armIdleTimer();
-}
-function stopIdleWatch() {
-  if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
-}
-function noteActivity() {
-  if (!unlocked) return;
-  const now = Date.now();
-  lastActiveAt = now;
-  if (idleTimer && now - idleArmedAt < 1000) return;   // 잦은 mousemove·scroll로 타이머를 계속 새로 걸지 않는다
-  armIdleTimer();
-}
-function idleRecheck() { stopIdleWatch(); idleCheck(); }
 
 /* ─────────────────────── 페이지 그리기 ─────────────────────── */
 function cacheKey(n, pxw) { return n + '@' + Math.round(pxw); }
@@ -573,7 +442,9 @@ function sheetAvail() {
 }
 
 function visiblePages() {
-  return S.spread === 2 ? [S.page, S.page + 1] : [S.page];
+  const out = [];
+  for (let i = 0; i < S.spread; i++) out.push(S.page + i);
+  return out;
 }
 
 async function paintSpread() {
@@ -583,8 +454,8 @@ async function paintSpread() {
   if (!box || !leaves.length || !BOOK.doc) return;
   const pages = visiblePages();
   const gap = 14;
-  const cols = S.spread;
-  const wMax = cols === 2 ? Math.max(80, (box.w - gap) / 2) : box.w;
+  const cols = clamp(S.spread, 1, 3);
+  const wMax = Math.max(80, (box.w - gap * (cols - 1)) / cols);
   const fit = Math.min(wMax / BOOK.w, box.h / BOOK.h);
   const scale = fit * S.zoom;
   const cssW = Math.max(60, Math.round(BOOK.w * scale));
@@ -637,7 +508,6 @@ async function paintSpread() {
 
 /* ─────────────────────── 이동 ─────────────────────── */
 function openPage(n) {
-  if (!BOOK.doc) return;
   navTick++;
   closeDrawer();
   S.view = 'read';
@@ -647,7 +517,7 @@ function openPage(n) {
 }
 function goPages(delta) {
   if (S.view !== 'read') return;
-  const step = S.spread === 2 ? 2 : 1;
+  const step = clamp(S.spread, 1, 3);
   const next = clamp(S.page + delta * step, 1, BOOK.pages);
   if (next === S.page) return;
   navTick++;
@@ -670,7 +540,6 @@ function goHome() { navTick++; closeDrawer(); S.view = 'lib'; render(); schedule
 
 /* ─────────────────────── 렌더 ─────────────────────── */
 function render() {
-  if (!unlocked) return;
   document.documentElement.classList.toggle('dark', S.theme === 'dark');
   document.documentElement.style.setProperty('--qfs', S.fontScale);
   const stage = $('#stage');
@@ -695,12 +564,12 @@ function afterRender() {
   const wb = $('#wrongBtn'); if (wb) wb.classList.toggle('on', S.view === 'wrong');
   const rt = $('#readTools'); if (rt) rt.hidden = S.view !== 'read';
   if (S.view === 'read') {
-    const info = PART_OF_PAGE[S.page] || PART_OF_PAGE[S.page + 1];
+    const info = visiblePages().map(n => PART_OF_PAGE[n]).find(Boolean) || null;
     bar.textContent = info ? SUBJ_NAME[info.subj] : '치트키 27';
     if (bp) {
       bp.hidden = false;
       const pages = visiblePages().filter(n => n <= BOOK.pages);
-      bp.textContent = pages.length > 1 ? `${pages[0]}–${pages[1]} / ${BOOK.pages}` : `${pages[0]} / ${BOOK.pages}`;
+      bp.textContent = pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]} / ${BOOK.pages}` : `${pages[0]} / ${BOOK.pages}`;
     }
     /* 한 줄 상단 바의 이론 도구 상태 맞추기 */
     const part = info ? PART[`${info.subj}#${info.part}`] : null;
@@ -717,7 +586,7 @@ function afterRender() {
     const pf = $('#pzFit'); if (pf) pf.disabled = Math.abs(S.zoom - 1) < 0.001;
     const sp = $('#sidePrev'), sn = $('#sideNext');
     if (sp) sp.disabled = S.page <= 1;
-    if (sn) sn.disabled = S.page >= BOOK.pages;
+    if (sn) sn.disabled = S.page + clamp(S.spread, 1, 3) - 1 >= BOOK.pages;
     paintSpread();
   } else if (S.view === 'quiz') {
     const p = S.part ? PART[S.part] : null;
@@ -749,7 +618,7 @@ function viewLib() {
   }).join('');
   return `<div class="lib">
     <div class="lib-hero">
-      <div class="lib-kick">2027 개정판 · 전기기사 필기 · PC 2쪽 보기</div>
+      <div class="lib-kick">2027 개정판 · 전기기사 필기 · PC 1·2·3쪽 보기</div>
       <h2 class="lib-title">치트키 전자책 + 회독 기출</h2>
       <p class="lib-sub">이론 ${BOOK.pages}쪽 · CheatKey ${STAT.keys}개 · 기출 ${o.total}문제</p>
       <div class="lib-stats">
@@ -761,9 +630,9 @@ function viewLib() {
       <div class="btnrow">
         <button class="btn primary" id="resumeBtn">1쪽부터 읽기</button>
         <button class="btn" id="tocBtn2">목차</button>
-        <button class="btn ghost" id="lockBtn2">잠그기</button>
       </div>
     </div>
+    ${BOOK.doc ? '' : pdfMissingCard()}
     <div class="sec-h"><b>과목</b><span class="rule"></span><span class="subj-pct" id="syncState">${escapeHtml(syncLabel)}</span></div>
     <div class="lib-grid">${subs}</div>
   </div>`;
@@ -771,6 +640,7 @@ function viewLib() {
 
 /* ── 이론(2쪽 펼침) ── */
 function viewRead() {
+  if (!BOOK.doc) return `<div class="pdfstage">${pdfMissingCard(true)}</div>`;
   const pages = visiblePages();
   const info = PART_OF_PAGE[S.page] || PART_OF_PAGE[S.page + 1] || null;
   const part = info ? PART[`${info.subj}#${info.part}`] : null;
@@ -788,13 +658,14 @@ function viewRead() {
         <button class="btn sm" id="railNext">뒤 ›</button>
       </div>
       <button class="btn ghost sm rtoc" id="railToc">목차 열기</button>
-    </aside>` : `<aside class="prail"><div class="rk">치트키 27</div><h3>${S.page}–${Math.min(S.page + 1, BOOK.pages)}쪽</h3><div class="rm">표지·간지처럼 PART 정보가 없는 쪽이에요.</div><button class="btn ghost sm rtoc" id="railToc2">목차 열기</button></aside>`;
+    </aside>` : `<aside class="prail"><div class="rk">치트키 27</div><h3>${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : pages[0]}쪽</h3><div class="rm">표지·간지처럼 PART 정보가 없는 쪽이에요.</div><button class="btn ghost sm rtoc" id="railToc2">목차 열기</button></aside>`;
   return `<div class="reader">
     <div class="pagecol">
       <div class="sheet" id="sheet">
         <div class="spread" id="spread">
           <div class="leaf" data-slot="0"><canvas aria-label="${pages[0]}쪽"></canvas></div>
-          <div class="leaf" data-slot="1" ${S.spread === 1 ? 'hidden' : ''}><canvas aria-label="${pages[1] || ''}쪽"></canvas></div>
+          <div class="leaf" data-slot="1" ${S.spread < 2 ? 'hidden' : ''}><canvas aria-label="${pages[1] || ''}쪽"></canvas></div>
+          <div class="leaf" data-slot="2" ${S.spread < 3 ? 'hidden' : ''}><canvas aria-label="${pages[2] || ''}쪽"></canvas></div>
         </div>
       </div>
       <button class="sidenav prev" id="sidePrev" aria-label="이전 쪽">‹</button>
@@ -1011,16 +882,17 @@ function viewSet() {
       <span class="seg" id="spSeg">
         <button data-sp="1" class="${S.spread === 1 ? 'on' : ''}">1쪽</button>
         <button data-sp="2" class="${S.spread === 2 ? 'on' : ''}">2쪽 펼침</button>
+        <button data-sp="3" class="${S.spread === 3 ? 'on' : ''}">3쪽 펼침</button>
       </span></div>
     <div class="set-row"><b>회독 동기화</b><span class="subj-pct" id="setSync">${escapeHtml(syncLabel)}</span></div>
-    <div class="set-row"><b>이론 쪽수</b><span class="subj-pct">${BOOK.pages}쪽 · 메모리에만 있음</span></div>
+    <div class="set-row"><b>이론 PDF</b><span class="subj-pct" id="setPdf">${BOOK.doc ? `${BOOK.pages}쪽 · 이 PC에 저장됨` : '등록 안 됨'}</span></div>
     <div class="btnrow">
       <button class="btn" id="backBtn">← 돌아가기</button>
-      <button class="btn primary" id="lockBtn3">잠그기</button>
+      <button class="btn primary" data-pdf-pick>${BOOK.doc ? 'PDF 다시 고르기' : 'PDF 파일 등록'}</button>
     </div>
     <p class="lib-sub" style="font-size:12.5px;margin-top:16px;line-height:1.7">
-      회독 기록만 계정(choi_ebook)에 동기화되고, <b>책과 페이지 그림은 이 PC에 저장되지 않습니다.</b><br>
-      잠그기를 누르면 메모리의 책·그림·기록이 모두 지워지고 비밀번호 화면으로 돌아갑니다.</p>
+      회독 기록은 계정(choi_ebook)으로 아이폰·아이패드와 동기화되고, <b>PDF 파일은 이 PC 브라우저(IndexedDB)에만 저장</b>됩니다.<br>
+      공개 저장소에는 PDF를 올리지 않으므로, 다른 PC에서 열려면 그 PC에서 한 번만 다시 골라 주세요.</p>
   </div>`;
 }
 
@@ -1038,8 +910,6 @@ function bindCommon() {
   on('#pzOut', () => setZoom(S.zoom / 1.15));
   on('#pzIn', () => setZoom(S.zoom * 1.15));
   on('#pzFit', () => setZoom(1));
-  on('#lockBtn2', lockNow);
-  on('#lockBtn3', lockNow);
   on('#backBtn', () => { S.view = 'lib'; render(); });
   $$('#spreadSeg button').forEach(b => b.onclick = () => setSpread(parseInt(b.dataset.sp, 10)));
   $$('#spSeg button').forEach(b => b.onclick = () => { setSpread(parseInt(b.dataset.sp, 10)); render(); });
@@ -1188,7 +1058,7 @@ function setZoom(z) {
   paintSpread();
 }
 function setSpread(n) {
-  S.spread = n === 1 ? 1 : 2;
+  S.spread = n === 3 ? 3 : (n === 1 ? 1 : 2);
   navTick++;
   $$('#spreadSeg button').forEach(b => b.classList.toggle('on', parseInt(b.dataset.sp, 10) === S.spread));
   if (S.view === 'read') { S.page = clamp(S.page, 1, BOOK.pages); render(); schedulePosSave(); }
@@ -1217,7 +1087,7 @@ async function printCurrent() {
   try {
     const pages = visiblePages().filter(n => n <= BOOK.pages);
     holder = document.createElement('div');
-    holder.className = 'printsheet' + (pages.length === 1 ? ' single' : '');
+    holder.className = 'printsheet' + (pages.length === 1 ? ' single' : '') + (pages.length === 3 ? ' three' : '');
     holder.setAttribute('aria-hidden', 'true');
     const row = document.createElement('div');
     row.className = 'psrow';
@@ -1232,7 +1102,7 @@ async function printCurrent() {
     document.body.appendChild(holder);
     styleEl = document.createElement('style');
     styleEl.id = 'printPageSize';
-    styleEl.textContent = pages.length === 1 ? '@page{size:A4 portrait;margin:12mm}' : '@page{size:A4 landscape;margin:8mm}';
+    styleEl.textContent = pages.length === 1 ? '@page{size:A4 portrait;margin:12mm}' : '@page{size:A4 landscape;margin:6mm}';
     document.head.appendChild(styleEl);
     document.body.classList.add('printing');
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -1306,25 +1176,12 @@ function toast(msg) {
 S.q = {};
 S.stars = {};
 
-function boot() {
-  $('#bar').hidden = true;
-  const form = $('#gateForm');
-  if (form) form.addEventListener('submit', e => {
-    e.preventDefault();
-    const pw = $('#pw').value;
-    unlock(pw);
-  });
-  /* 404 숫자 더블클릭 → 숨은 비밀번호 칸 */
-  const num = $('#nfNum');
-  if (num) num.addEventListener('dblclick', gateToggleField);
-  /* 404 화면의 파란 '새로고침' 버튼 */
-  const reload = $('#nfReload');
-  if (reload) reload.onclick = () => location.reload();
+async function boot() {
+  document.title = '전기기사 치트키 2027 · PC';
   $('#homeBtn').onclick = goHome;
   $('#tocBtn').onclick = openDrawer;
   $('#wrongBtn').onclick = openWrong;
   $('#setBtnTop').onclick = openSet;
-  $('#lockBtn').onclick = lockNow;
   $('#printBtn').onclick = printCurrent;
   $('#barQuiz').onclick = () => {
     const d = $('#barQuiz').dataset.quiz;
@@ -1339,25 +1196,22 @@ function boot() {
   $('#drClose').onclick = closeDrawer;
   $$('#drawer [data-close]').forEach(el => el.onclick = closeDrawer);
 
-  /* 무조작 감지: 어디서든(캡처 단계) 움직임을 세고, 탭이 다시 보이면 지난 시간을 확인한다 */
-  ACTIVITY_EVENTS.forEach(ev => document.addEventListener(ev, noteActivity, { passive: true, capture: true }));
-  document.addEventListener('visibilitychange', () => {
-    if (!unlocked || document.visibilityState !== 'visible') return;
-    idleRecheck();
+  /* PDF 등록: 숨은 파일 선택칸 + 화면의 [PDF 파일 고르기] 버튼 */
+  const inp = $('#pdfInput');
+  if (inp) inp.addEventListener('change', e => handleFile(e.target.files && e.target.files[0]));
+  document.addEventListener('click', e => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-pdf-pick]') : null;
+    if (!b) return;
+    e.preventDefault();
+    if (inp) inp.click();
   });
 
   document.addEventListener('keydown', e => {
-    /* 잠금 화면에서는 Esc 로 숨은 비밀번호 칸을 닫는다 */
-    if (!$('#gate').hidden) {
-      if (e.key === 'Escape') { if (nfOpen) { e.preventDefault(); gateCloseField(); } }
-      return;
-    }
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (e.key === 'Escape') { closeDrawer(); closeZoom(); return; }
-    if (!unlocked) return;
     if (e.key === 'm' || e.key === 'M') { e.preventDefault(); if ($('#drawer').hidden) openDrawer(); else closeDrawer(); return; }
-    if (S.view === 'read') {
+    if (S.view === 'read' && BOOK.doc) {
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goPages(1); }
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goPages(-1); }
       else if (e.key === 'Home') { e.preventDefault(); openPage(1); }
@@ -1371,7 +1225,7 @@ function boot() {
   let rz = null;
   window.addEventListener('resize', () => {
     clearTimeout(rz);
-    rz = setTimeout(() => { if (unlocked && S.view === 'read') paintSpread(); }, 140);
+    rz = setTimeout(() => { if (S.view === 'read' && BOOK.doc) paintSpread(); }, 140);
   });
 
   /* 스크롤한 자리(문제 카드)를 서버 위치에 반영 */
@@ -1379,6 +1233,17 @@ function boot() {
     clearTimeout(quizScrollTimer);
     quizScrollTimer = setTimeout(trackQuizPos, 220);
   }, { passive: true });
+
+  /* 1) 서재를 먼저 그린다 (PDF 등록 전에도 바로 열린다) */
+  render();
+  /* 2) 이 PC에 저장해 둔 PDF가 있으면 곧바로 연다 */
+  await loadStoredBook();
+  render();
+  /* 3) 회독 기록·보던 자리 동기화 */
+  syncPull();
+  if (BOOK.doc) resumePosition();
+  clearInterval(boot._t);
+  boot._t = setInterval(() => { if (document.visibilityState === 'visible') syncPull(); }, 60000);
 }
 
 document.addEventListener('DOMContentLoaded', boot);

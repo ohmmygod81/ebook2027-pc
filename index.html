@@ -4,17 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>404 Not Found</title>
-<link rel="icon" href="favicon.ico?v=20261213f" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon.png?v=20261213f">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5MiA5MiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSI0MDQiPgogIDxzdHlsZT4KICAgIGd7c3Ryb2tlOiM1ZjYzNjh9CiAgICBAbWVkaWEgKHByZWZlcnMtY29sb3Itc2NoZW1lOmRhcmspe2d7c3Ryb2tlOiM5YWEwYTZ9fQogIDwvc3R5bGU+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogICAgPHBhdGggZD0iTTE2IDZoNDZsMTQgMTR2NjZIMTZ6Ii8+CiAgICA8cGF0aCBkPSJNNTUgNnYyNmgyMSIvPgogICAgPHBhdGggZD0iTTM1IDIxLjV2MTEiLz4KICAgIDxwYXRoIGQ9Ik0zMSA2Ny41cTE1LTE3IDMwIDAiLz4KICA8L2c+Cjwvc3ZnPgo=">
+<title>전기기사 치트키 2027 · PC</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=20261213g">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=20261213f">
+<link rel="stylesheet" href="app.css?v=20261213g">
 </head>
 <body>
 
 <!-- ── 상단 바(한 줄 슬림) ── -->
-<header class="bar" id="bar" hidden>
+<header class="bar" id="bar">
   <button class="icon-btn" id="homeBtn" title="서재" aria-label="서재">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 11.2 12 4.6l7.5 6.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.6 10.4V19h10.8v-8.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
@@ -31,7 +29,8 @@
     <button class="gchip" id="barQuiz" hidden></button>
     <span class="seg" id="spreadSeg" role="group" aria-label="쪽 보기">
       <button data-sp="1">1쪽</button>
-      <button data-sp="2">2쪽</button>
+      <button data-sp="2" class="on">2쪽</button>
+      <button data-sp="3">3쪽</button>
     </span>
     <span class="pzgrp" role="group" aria-label="페이지 크기 조절">
       <button id="pzOut" title="축소" aria-label="축소">−</button>
@@ -52,10 +51,6 @@
     <button class="icon-btn" id="setBtnTop" title="설정" aria-label="설정">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.4v2.1M12 18.5v2.1M4.8 7.9l1.8 1M17.4 15.1l1.8 1M4.8 16.1l1.8-1M17.4 8.9l1.8-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     </button>
-    <button class="lock-btn" id="lockBtn" title="메모리에서 책을 지우고 잠급니다">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.4 10.5V8a3.6 3.6 0 0 1 7.2 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      <span>잠그기</span>
-    </button>
   </div>
 </header>
 
@@ -73,36 +68,13 @@
   </aside>
 </div>
 
-<!-- ── 첫 화면: 404 오류 페이지로 위장한 잠금 (404 더블클릭 → 비밀번호 칸) ── -->
-<div id="gate" class="gate" role="main">
-  <div class="nf">
-    <div class="nf-num" id="nfNum">404</div>
-    <h1 class="nf-tt">페이지를 찾을 수 없습니다.</h1>
-    <p class="nf-ds">입력하신 주소가 잘못되었거나, 페이지가 이동 또는 삭제되었습니다.</p>
-    <div class="nf-line"></div>
-    <div class="nf-code">오류 코드: ERR_NOT_FOUND</div>
-    <div class="nf-actions">
-      <button class="nf-reload" id="nfReload" type="button">새로고침</button>
-    </div>
-
-    <div class="nf-unlock" id="nfUnlock" hidden>
-      <form id="gateForm" autocomplete="off">
-        <input id="pw" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="••••••" aria-label="코드">
-        <button class="nf-go" id="openBtn" type="submit">확인</button>
-      </form>
-      <div class="nf-msg" id="gateMsg" role="status" aria-live="polite"></div>
-      <div class="nf-prog" id="gateProg" hidden>
-        <div class="nf-bar"><i id="gpFill"></i></div>
-        <div class="nf-ptext" id="gpText">불러오는 중… 0%</div>
-      </div>
-    </div>
-  </div>
-</div>
+<!-- PDF는 공개 저장소에 올리지 않고, 이 PC 브라우저(IndexedDB)에 한 번만 저장한다 -->
+<input type="file" id="pdfInput" accept="application/pdf,.pdf" hidden>
 
 <div class="toast" id="toast" hidden></div>
 
 <script src="pdf.min.js"></script>
-<script src="data.js?v=20261213f"></script>
-<script src="app.js?v=20261213f"></script>
+<script src="data.js?v=20261213g"></script>
+<script src="app.js?v=20261213g"></script>
 </body>
 </html>
