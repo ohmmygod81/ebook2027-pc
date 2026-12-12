@@ -7,7 +7,7 @@
   --coral:#C85A53; --coral2:#B44A43; --pink:#F7E4E3; --pink2:#FBF2F1;
   --ok:#2E2E31; --no:#C85A53;
   --shadow:0 1px 2px rgba(60,40,35,.05), 0 10px 30px -16px rgba(60,40,35,.22);
-  --hdr:44px; --rail:280px; --tocrail:292px; --tap:40px; --qfs:1;
+  --hdr:44px; --tocrail:292px; --tap:40px; --qfs:1;
 }
 :root.dark{
   --paper:#171514; --card:#1F1C1B; --ink:#F1EBE7; --ink2:#D6CDCA; --mut:#9C918D;
@@ -140,8 +140,8 @@ img{max-width:100%}
 .pdfstage{height:100%;display:grid;place-items:center;padding:28px 24px;overflow:auto}
 
 /* ── 이론 보기(1·2·3쪽 펼침) ── */
-.reader{height:100%;display:grid;grid-template-columns:minmax(0,1fr) var(--rail) var(--tocrail)}
-.reader.no-toc{grid-template-columns:minmax(0,1fr) var(--rail)}
+.reader{height:100%;display:grid;grid-template-columns:minmax(0,1fr) var(--tocrail)}
+.reader.no-toc{grid-template-columns:minmax(0,1fr)}
 .pagecol{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column}
 .pghead{display:none}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:0 0 auto;background:var(--card)}
@@ -179,23 +179,22 @@ img{max-width:100%}
 }
 @keyframes sp{to{transform:rotate(360deg)}}
 
-/* 우측 레일 */
-.prail{
-  border-left:1px solid var(--line);background:var(--card);overflow-y:auto;padding:18px 18px 28px;
-  scrollbar-width:thin
+/* ── 목차 상단 '현재 PART' 카드 ── */
+.rtoc-cur{
+  flex:0 0 auto;margin:10px 10px 6px;padding:11px 12px 12px;border:1px solid var(--line);
+  border-radius:12px;background:var(--pink2)
 }
-.prail .rk{font-size:10.5px;font-weight:900;letter-spacing:.14em;color:var(--coral)}
-.prail h3{margin:7px 0 4px;font-size:17px;font-weight:900;letter-spacing:-.035em;line-height:1.3}
-.prail .rm{font-size:12.5px;color:var(--mut);line-height:1.5}
-.prail .rh{margin:20px 0 8px;font-size:11px;font-weight:900;letter-spacing:.12em;color:var(--mut);border-top:1px solid var(--line2);padding-top:14px}
-.prail ol{margin:0;padding:0;list-style:none;counter-reset:k}
-.prail li{display:flex;gap:9px;padding:6px 0;font-size:13.5px;line-height:1.45;color:var(--ink2);border-bottom:1px solid var(--line2)}
-.prail li:last-child{border-bottom:0}
-.prail li .kn{flex:0 0 auto;font-size:10.5px;font-weight:900;color:var(--coral);width:20px;padding-top:2px;font-variant-numeric:tabular-nums}
-.prail .rgo{display:block;width:100%;justify-content:center;margin-top:16px}
-.prail .rnav{display:flex;gap:8px;margin-top:16px}
-.prail .rnav .btn{flex:1 1 0;justify-content:center}
-.prail .rtoc{display:block;width:100%;margin-top:10px;justify-content:center}
+:root.dark .rtoc-cur{border-color:#403836}
+.rtoc-cur .rc-k{font-size:10.5px;font-weight:900;letter-spacing:.1em;color:var(--coral2);line-height:1.3}
+.rtoc-cur .rc-t{margin-top:4px;font-size:14.5px;font-weight:900;letter-spacing:-.03em;line-height:1.3;color:var(--ink)}
+.rtoc-cur .rc-m{margin-top:4px;font-size:11px;font-weight:700;color:var(--mut);font-variant-numeric:tabular-nums;line-height:1.45}
+.rtoc-cur .rc-go{
+  margin-top:10px;width:100%;display:flex;align-items:center;justify-content:center;
+  border:0;border-radius:9px;padding:8px 6px;background:var(--coral);color:#fff;
+  font-size:12px;font-weight:900;letter-spacing:-.02em;cursor:pointer;line-height:1.2
+}
+.rtoc-cur .rc-go:hover{background:var(--coral2)}
+.rtoc-cur .rc-go:active{transform:translateY(1px)}
 
 /* ── 맨 우측 고정 목차(과목 → 치트키) ── */
 .rtoc-panel{
@@ -468,16 +467,13 @@ img{max-width:100%}
 @keyframes tin{from{transform:translate(-50%,8px);opacity:0}}
 
 @media (max-width:1240px){
-  .reader,.reader.no-toc{grid-template-columns:minmax(0,1fr) var(--rail)}
+  .reader,.reader.no-toc{grid-template-columns:minmax(0,1fr)}
   .rtoc-panel{display:none}
 }
 @media (max-width:1180px){
-  :root{--rail:240px}
   .sheet{padding:8px 14px}
 }
 @media (max-width:1000px){
-  .reader{grid-template-columns:minmax(0,1fr)}
-  .prail{display:none}
   .chs{grid-template-columns:1fr}
 }
 

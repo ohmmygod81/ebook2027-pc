@@ -102,6 +102,29 @@ function tocActive(n) {
 function tocOpenOf(sk, curSubj) {
   return tocPick ? tocPick.subj === sk : sk === curSubj;
 }
+/* 맨 오른쪽 목차 상단의 '현재 PART' 카드 — 지금 보는 쪽의 PART 이름과 기출 버튼 */
+function curPartCard() {
+  const info = PART_OF_PAGE[S.page] || PART_OF_PAGE[S.page + 1] || null;
+  if (!info) {
+    const pages = visiblePages().filter(n => !BOOK.pages || n <= BOOK.pages);
+    const lbl = pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}쪽` : `${pages[0] || S.page}쪽`;
+    return `<div class="rtoc-cur plain">
+      <div class="rc-k">치트키 27</div>
+      <div class="rc-t">${lbl}</div>
+      <div class="rc-m">표지·간지처럼 PART 정보가 없는 쪽이에요</div>
+    </div>`;
+  }
+  const part = PART[`${info.subj}#${info.part}`];
+  const n = part && part.questions ? part.questions.length : 0;
+  const kn = part && part.keys ? part.keys.length : 0;
+  return `<div class="rtoc-cur">
+    <div class="rc-k">${escapeHtml(SUBJ_NAME[info.subj])} · Ch ${pad2(info.ch)}</div>
+    <div class="rc-t">${escapeHtml(info.partTitle)}</div>
+    <div class="rc-m">PART ${pad2(info.part)} · CheatKey ${kn}개${n ? '' : ' · 기출 없음'}</div>
+    ${n ? `<button class="rc-go" data-quiz="${info.subj}#${info.part}">이 PART 기출 ${n}문제 →</button>` : ''}
+  </div>`;
+}
+
 function viewRtoc() {
   const cur = tocActive(S.view === 'read' ? S.page : null);
   /* 표지·간지처럼 과목이 없는 쪽이면 가장 가까운 과목(보통 첫 과목)을 펼쳐 둔다 */
@@ -132,6 +155,7 @@ function viewRtoc() {
   }).join('');
   return `<aside class="rtoc-panel" aria-label="전체 목차">
     <div class="rtoc-head"><b>목차</b><button class="rtoc-x" id="rtocClose" title="목차 접기" aria-label="목차 접기">✕</button></div>
+    ${curPartCard()}
     <div class="rtoc-body" id="rtocBody" data-scroll="${sc}">${body}</div>
   </aside>`;
 }
@@ -767,23 +791,6 @@ function viewLib() {
 function viewRead() {
   if (!BOOK.doc) return `<div class="pdfstage">${pdfMissingCard(true)}</div>`;
   const pages = visiblePages();
-  const info = PART_OF_PAGE[S.page] || PART_OF_PAGE[S.page + 1] || null;
-  const part = info ? PART[`${info.subj}#${info.part}`] : null;
-  const rail = part ? `<aside class="prail" aria-label="이 페이지 정보">
-      <div class="rk">${escapeHtml(SUBJ_NAME[info.subj])} · Ch ${pad2(info.ch)}</div>
-      <h3>${escapeHtml(info.partTitle)}</h3>
-      <div class="rm">${escapeHtml(info.chTitle)}</div>
-      <div class="rh">CheatKey</div>
-      ${part.keys && part.keys.length
-        ? `<ol>${part.keys.map(k => `<li><span class="kn">${pad2(k.no)}</span><span>${escapeHtml(k.title)}</span></li>`).join('')}</ol>`
-        : '<div class="rm">이 쪽은 CheatKey 본문이에요.</div>'}
-      ${part.questions.length ? `<button class="btn primary sm rgo" data-quiz="${info.subj}#${info.part}">이 PART 기출 ${part.questions.length}문제 →</button>` : ''}
-      <div class="rnav">
-        <button class="btn sm" id="railPrev">‹ 앞</button>
-        <button class="btn sm" id="railNext">뒤 ›</button>
-      </div>
-      <button class="btn ghost sm rtoc" id="railToc">${tocPanelFits() && tocPanelOpen ? '목차 접기' : '목차 열기'}</button>
-    </aside>` : `<aside class="prail"><div class="rk">치트키 27</div><h3>${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : pages[0]}쪽</h3><div class="rm">표지·간지처럼 PART 정보가 없는 쪽이에요.</div><button class="btn ghost sm rtoc" id="railToc2">${tocPanelFits() && tocPanelOpen ? '목차 접기' : '목차 열기'}</button></aside>`;
   return `<div class="reader${tocPanelOpen ? '' : ' no-toc'}">
     <div class="pagecol">
       <div class="sheet" id="sheet">
@@ -796,7 +803,7 @@ function viewRead() {
       <button class="sidenav prev" id="sidePrev" aria-label="이전 쪽">‹</button>
       <button class="sidenav next" id="sideNext" aria-label="다음 쪽">›</button>
     </div>
-    ${rail}${tocPanelOpen ? viewRtoc() : ''}
+    ${tocPanelOpen ? viewRtoc() : ''}
   </div>`;
 }
 
@@ -1029,10 +1036,6 @@ function bindCommon() {
   const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = fn; };
   on('#resumeBtn', () => openPage(1));
   on('#tocBtn2', openDrawer);
-  on('#railPrev', () => goPages(-1));
-  on('#railNext', () => goPages(1));
-  on('#railToc', railTocClick);
-  on('#railToc2', railTocClick);
   /* 맨 우측 목차: 과목명 펼치기/접기 · 치트키 → 그 쪽으로 이동 */
   $$('#rtocBody [data-toc-subj]').forEach(b => b.onclick = () => {
     const sk = b.dataset.tocSubj;
@@ -1270,12 +1273,7 @@ async function printCurrent() {
 }
 
 /* ── 목차 서랍 ── */
-/* 정보 레일의 목차 버튼: 넓은 화면에서는 맨 우측 고정 목차 패널을 열고/접고,
-   좁은 화면(패널이 숨는 폭)에서는 예전처럼 왼쪽 전체 목차 서랍을 연다 */
-function railTocClick() {
-  if (S.view === 'read' && tocPanelFits()) { tocPanelOpen = !tocPanelOpen; render(); return; }
-  openDrawer();
-}
+/* ── 목차 서랍 ── */
 
 function openDrawer() {
   $('#drawer').hidden = false;
