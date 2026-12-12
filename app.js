@@ -186,11 +186,14 @@ function schedulePosSave(delay) {
 async function posSave() {
   posTimer = null;
   if (!unlocked) return;
-  if (Date.now() < posMuteUntil) return;
   const o = posSnapshot();
   if (!o) return;
   const sig = posSignature(o);
-  if (sig === posSig) return;
+  if (sig === posSig) return;                                  /* 서버와 같은 자리면 쓰지 않는다 */
+  if (Date.now() < posMuteUntil) {                             /* 방금 받은 위치를 되쓰던 중이면 조금 뒤에 */
+    posTimer = setTimeout(posSave, posMuteUntil - Date.now() + 60);
+    return;
+  }
   posSig = sig;
   try {
     await fetch(POSURL, {
