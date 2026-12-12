@@ -782,8 +782,8 @@ function viewRead() {
         <button class="btn sm" id="railPrev">‹ 앞</button>
         <button class="btn sm" id="railNext">뒤 ›</button>
       </div>
-      <button class="btn ghost sm rtoc" id="railToc">목차 열기</button>
-    </aside>` : `<aside class="prail"><div class="rk">치트키 27</div><h3>${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : pages[0]}쪽</h3><div class="rm">표지·간지처럼 PART 정보가 없는 쪽이에요.</div><button class="btn ghost sm rtoc" id="railToc2">목차 열기</button></aside>`;
+      <button class="btn ghost sm rtoc" id="railToc">${tocPanelFits() && tocPanelOpen ? '목차 접기' : '목차 열기'}</button>
+    </aside>` : `<aside class="prail"><div class="rk">치트키 27</div><h3>${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : pages[0]}쪽</h3><div class="rm">표지·간지처럼 PART 정보가 없는 쪽이에요.</div><button class="btn ghost sm rtoc" id="railToc2">${tocPanelFits() && tocPanelOpen ? '목차 접기' : '목차 열기'}</button></aside>`;
   return `<div class="reader${tocPanelOpen ? '' : ' no-toc'}">
     <div class="pagecol">
       <div class="sheet" id="sheet">
@@ -1031,8 +1031,8 @@ function bindCommon() {
   on('#tocBtn2', openDrawer);
   on('#railPrev', () => goPages(-1));
   on('#railNext', () => goPages(1));
-  on('#railToc', openDrawer);
-  on('#railToc2', openDrawer);
+  on('#railToc', railTocClick);
+  on('#railToc2', railTocClick);
   /* 맨 우측 목차: 과목명 펼치기/접기 · 치트키 → 그 쪽으로 이동 */
   $$('#rtocBody [data-toc-subj]').forEach(b => b.onclick = () => {
     const sk = b.dataset.tocSubj;
@@ -1270,6 +1270,13 @@ async function printCurrent() {
 }
 
 /* ── 목차 서랍 ── */
+/* 정보 레일의 목차 버튼: 넓은 화면에서는 맨 우측 고정 목차 패널을 열고/접고,
+   좁은 화면(패널이 숨는 폭)에서는 예전처럼 왼쪽 전체 목차 서랍을 연다 */
+function railTocClick() {
+  if (S.view === 'read' && tocPanelFits()) { tocPanelOpen = !tocPanelOpen; render(); return; }
+  openDrawer();
+}
+
 function openDrawer() {
   $('#drawer').hidden = false;
   const herePage = S.view === 'read' ? S.page : null;
