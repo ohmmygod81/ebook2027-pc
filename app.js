@@ -4,7 +4,7 @@
    - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261213c';
+const V = '20261213d';
 /* 책 원본(31MB)은 내용이 그대로라 따로 잡아 둔 버전을 쓴다 — 앱만 고칠 때마다 다시 받지 않도록 */
 const BOOKV = '20261213a';
 const BOOK_PARTS = ['book.part1', 'book.part2'];
@@ -1314,11 +1314,9 @@ function boot() {
     const pw = $('#pw').value;
     unlock(pw);
   });
-  /* 404 숫자 더블클릭 → 숨은 비밀번호 칸, 돌아가기 → 구글 */
+  /* 404 숫자 더블클릭 → 숨은 비밀번호 칸 */
   const num = $('#nfNum');
   if (num) num.addEventListener('dblclick', gateToggleField);
-  const back = $('#nfBack');
-  if (back) back.onclick = () => { window.location.href = 'https://www.google.com'; };
   $('#homeBtn').onclick = goHome;
   $('#tocBtn').onclick = openDrawer;
   $('#wrongBtn').onclick = openWrong;
