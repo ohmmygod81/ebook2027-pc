@@ -7,11 +7,11 @@
 <title>검색</title>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=20261212d">
+<link rel="stylesheet" href="app.css?v=20261213a">
 </head>
 <body>
 
-<!-- ── 상단 바 ── -->
+<!-- ── 상단 바(한 줄 슬림) ── -->
 <header class="bar" id="bar" hidden>
   <button class="icon-btn" id="homeBtn" title="서재" aria-label="서재">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 11.2 12 4.6l7.5 6.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.6 10.4V19h10.8v-8.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -20,9 +20,29 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
   </button>
   <div class="bar-title">
-    <span class="kick">2027 개정판 · PC</span>
-    <div class="bar-line"><h1 id="barTitle">전기기사 필기 치트키</h1><span class="barpg" id="barPg" hidden>1–2 / 360</span></div>
+    <h1 id="barTitle">전기기사 필기 치트키</h1>
+    <span class="barpg" id="barPg" hidden>1–2 / 360</span>
   </div>
+
+  <!-- 이론 보기 전용 도구 (한 줄 상단 바 안) -->
+  <div class="readtools" id="readTools" hidden>
+    <button class="gchip" id="barQuiz" hidden></button>
+    <span class="seg" id="spreadSeg" role="group" aria-label="쪽 보기">
+      <button data-sp="1">1쪽</button>
+      <button data-sp="2">2쪽</button>
+    </span>
+    <span class="pzgrp" role="group" aria-label="페이지 크기 조절">
+      <button id="pzOut" title="축소" aria-label="축소">−</button>
+      <span class="pzval" id="pzVal">100%</span>
+      <button id="pzIn" title="확대" aria-label="확대">+</button>
+      <button class="pzfit" id="pzFit" title="화면에 맞추기">맞춤</button>
+    </span>
+    <button class="printbtn" id="printBtn" title="지금 보는 쪽을 인쇄">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 9V4.5h9V9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.4 17.4H5.2a2 2 0 0 1-2-2v-4.3a2 2 0 0 1 2-2h13.6a2 2 0 0 1 2 2v4.3a2 2 0 0 1-2 2h-1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.4 14.3h9.2v5.2H7.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+      <span>인쇄</span>
+    </button>
+  </div>
+
   <div class="bar-right">
     <button class="icon-btn" id="wrongBtn" title="오답노트" aria-label="오답노트">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 9.5h7M8.5 13h7M8.5 16.5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -79,7 +99,7 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="pdf.min.js"></script>
-<script src="data.js?v=20261212d"></script>
-<script src="app.js?v=20261212d"></script>
+<script src="data.js?v=20261213a"></script>
+<script src="app.js?v=20261213a"></script>
 </body>
 </html>

@@ -4,10 +4,12 @@
    - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261212d';
+const V = '20261213a';
 const BOOK_PARTS = ['book.part1', 'book.part2'];
 const BOOK_BYTES = 31182706;
 const SYURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook.json';
+/* 보던 위치 전용 노드 — 책 내용·비밀번호는 절대 저장하지 않고 {page, spreadMode, updatedAt}만 둔다 */
+const POSURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook_pc_pos.json';
 
 /* 회독 칸 값: 0 = 미체크 · 1 = O(맞춤) · 3 = △(애매) · 2 = ✕(틀림) */
 const CYC_NEXT = { 0: 1, 1: 3, 3: 2, 2: 0 };
@@ -154,6 +156,46 @@ function paintSyncLabel() {
   const b = $('#setSync'); if (b) b.textContent = syncLabel;
 }
 
+/* ─── 보던 페이지 기억 & 이어보기 (Firebase 전용 노드) ───
+   시크릿 창은 localStorage가 창을 닫으면 사라지므로 서버(choi_ebook_pc_pos)에만 남긴다.
+   저장 값은 페이지 번호·쪽 보기·시각뿐이고, 잠그면 이 PC에는 아무 흔적도 남기지 않는다. */
+let posTimer = null;
+let navTick = 0;
+function schedulePosSave() {
+  if (!unlocked || S.view !== 'read') return;
+  if (posTimer) clearTimeout(posTimer);
+  posTimer = setTimeout(posSave, 800);
+}
+async function posSave() {
+  posTimer = null;
+  if (!unlocked || S.view !== 'read') return;
+  try {
+    await fetch(POSURL, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page: S.page, spreadMode: S.spread, updatedAt: Date.now() })
+    });
+  } catch (e) { /* 위치 저장 실패는 읽기를 막지 않는다 */ }
+}
+async function posLoad() {
+  try {
+    const r = await fetch(POSURL, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const o = await r.json();
+    if (!o || !o.page) return null;
+    return o;
+  } catch (e) { return null; }
+}
+async function resumePosition() {
+  const tick = navTick;
+  const o = await posLoad();
+  if (!o || !unlocked || navTick !== tick || S.view !== 'lib') return;
+  const p = clamp(parseInt(o.page, 10) || 1, 1, BOOK.pages);
+  const sp = parseInt(o.spreadMode, 10) === 1 ? 1 : 2;
+  S.spread = sp; S.page = p; S.view = 'read';
+  render();
+  toast(`${p}쪽부터 이어서 봅니다`);
+}
+
 /* ─────────────────────── PDF: 받기 · 복호화 ─────────────────────── */
 const BOOK = { doc: null, pages: 0, w: 595, h: 842 };
 const cache = new Map();      // key "n@px" -> canvas (메모리에만)
@@ -293,6 +335,7 @@ function enterApp() {
   document.documentElement.classList.toggle('dark', S.theme === 'dark');
   render();
   syncPull();
+  resumePosition();          // 서버에 기억해 둔 마지막 쪽으로 이어보기
   clearInterval(enterApp._t);
   enterApp._t = setInterval(() => { if (unlocked && document.visibilityState === 'visible') syncPull(); }, 60000);
 }
@@ -312,6 +355,8 @@ function lockNow(reason) {
   stopIdleWatch();           // 잠금 화면으로 돌아가면 무조작 타이머 정지
   clearInterval(enterApp._t);
   if (syncTimer) clearTimeout(syncTimer);
+  if (posTimer) { clearTimeout(posTimer); posTimer = null; }
+  const rt = $('#readTools'); if (rt) rt.hidden = true;
   closeDrawer();
   wipeMemory();
   /* 화면에 남은 캔버스·미리보기·기록까지 지운다 */
@@ -478,28 +523,33 @@ async function paintSpread() {
 /* ─────────────────────── 이동 ─────────────────────── */
 function openPage(n) {
   if (!BOOK.doc) return;
+  navTick++;
   closeDrawer();
   S.view = 'read';
   S.page = clamp(Math.round(n) || 1, 1, BOOK.pages);
   render();
+  schedulePosSave();
 }
 function goPages(delta) {
   if (S.view !== 'read') return;
   const step = S.spread === 2 ? 2 : 1;
   const next = clamp(S.page + delta * step, 1, BOOK.pages);
   if (next === S.page) return;
+  navTick++;
   S.page = next;
   render();
+  schedulePosSave();
 }
 function openQuiz(sk, pn) {
+  navTick++;
   closeDrawer();
   S.part = `${sk}#${pn}`;
   S.view = 'quiz';
   render();
 }
-function openWrong() { closeDrawer(); S.view = 'wrong'; render(); }
-function openSet() { closeDrawer(); S.view = 'set'; render(); }
-function goHome() { closeDrawer(); S.view = 'lib'; render(); }
+function openWrong() { navTick++; closeDrawer(); S.view = 'wrong'; render(); }
+function openSet() { navTick++; closeDrawer(); S.view = 'set'; render(); }
+function goHome() { navTick++; closeDrawer(); S.view = 'lib'; render(); }
 
 /* ─────────────────────── 렌더 ─────────────────────── */
 function render() {
@@ -522,6 +572,7 @@ function afterRender() {
   const hb = $('#homeBtn'); if (hb) hb.classList.toggle('on', S.view === 'lib');
   const sb = $('#setBtnTop'); if (sb) sb.classList.toggle('on', S.view === 'set');
   const wb = $('#wrongBtn'); if (wb) wb.classList.toggle('on', S.view === 'wrong');
+  const rt = $('#readTools'); if (rt) rt.hidden = S.view !== 'read';
   if (S.view === 'read') {
     const info = PART_OF_PAGE[S.page] || PART_OF_PAGE[S.page + 1];
     bar.textContent = info ? SUBJ_NAME[info.subj] : '치트키 27';
@@ -530,6 +581,19 @@ function afterRender() {
       const pages = visiblePages().filter(n => n <= BOOK.pages);
       bp.textContent = pages.length > 1 ? `${pages[0]}–${pages[1]} / ${BOOK.pages}` : `${pages[0]} / ${BOOK.pages}`;
     }
+    /* 한 줄 상단 바의 이론 도구 상태 맞추기 */
+    const part = info ? PART[`${info.subj}#${info.part}`] : null;
+    const bq = $('#barQuiz');
+    if (bq) {
+      if (part && part.questions.length) {
+        bq.hidden = false;
+        bq.dataset.quiz = `${info.subj}#${info.part}`;
+        bq.innerHTML = `이 PART 기출 <b>${part.questions.length}</b> →`;
+      } else { bq.hidden = true; bq.dataset.quiz = ''; }
+    }
+    $$('#spreadSeg button').forEach(b => b.classList.toggle('on', parseInt(b.dataset.sp, 10) === S.spread));
+    const pv = $('#pzVal'); if (pv) pv.textContent = Math.round(S.zoom * 100) + '%';
+    const pf = $('#pzFit'); if (pf) pf.disabled = Math.abs(S.zoom - 1) < 0.001;
     const sp = $('#sidePrev'), sn = $('#sideNext');
     if (sp) sp.disabled = S.page <= 1;
     if (sn) sn.disabled = S.page >= BOOK.pages;
@@ -589,24 +653,6 @@ function viewRead() {
   const pages = visiblePages();
   const info = PART_OF_PAGE[S.page] || PART_OF_PAGE[S.page + 1] || null;
   const part = info ? PART[`${info.subj}#${info.part}`] : null;
-  const zoomTxt = Math.abs(S.zoom - 1) < 0.001 ? '맞춤' : Math.round(S.zoom * 100) + '%';
-  const gq = (part && part.questions.length)
-    ? `<button class="gchip" data-quiz="${info.subj}#${info.part}">이 PART 기출 <b>${part.questions.length}</b> →</button>` : '';
-  const head = `<div class="pghead">
-      ${info ? `<span class="tag">${escapeHtml(SUBJ_NAME[info.subj])}</span><span class="t">${escapeHtml(info.partTitle)}</span>` : '<span class="t"></span>'}
-      ${gq}
-      <span class="spacer"></span>
-      <span class="seg" id="spreadSeg" role="group" aria-label="쪽 보기">
-        <button data-sp="1" class="${S.spread === 1 ? 'on' : ''}">1쪽</button>
-        <button data-sp="2" class="${S.spread === 2 ? 'on' : ''}">2쪽</button>
-      </span>
-      <span class="pzgrp" role="group" aria-label="페이지 크기 조절">
-        <button id="pzOut" title="축소" aria-label="축소">−</button>
-        <span class="pzval" id="pzVal">${zoomTxt}</span>
-        <button id="pzIn" title="확대" aria-label="확대">+</button>
-        <button class="pzfit" id="pzFit" title="화면에 맞추기">화면맞춤</button>
-      </span>
-    </div>`;
   const rail = part ? `<aside class="prail" aria-label="이 페이지 정보">
       <div class="rk">${escapeHtml(SUBJ_NAME[info.subj])} · Ch ${pad2(info.ch)}</div>
       <h3>${escapeHtml(info.partTitle)}</h3>
@@ -624,7 +670,6 @@ function viewRead() {
     </aside>` : `<aside class="prail"><div class="rk">치트키 27</div><h3>${S.page}–${Math.min(S.page + 1, BOOK.pages)}쪽</h3><div class="rm">표지·간지처럼 PART 정보가 없는 쪽이에요.</div><button class="btn ghost sm rtoc" id="railToc2">목차 열기</button></aside>`;
   return `<div class="reader">
     <div class="pagecol">
-      ${head}
       <div class="sheet" id="sheet">
         <div class="spread" id="spread">
           <div class="leaf" data-slot="0"><canvas aria-label="${pages[0]}쪽"></canvas></div>
@@ -675,7 +720,7 @@ function viewQuizSec() {
       <div class="filters" id="qFilters">${chips}</div>
     </div>
     ${CYC_LEGEND}
-    <div id="qlist"></div>
+    <div id="qlist" class="qgrid"></div>
   </div>`;
 }
 function pLabel(p) {
@@ -812,7 +857,7 @@ function viewWrong() {
         const qs = rows.filter(q => q._partNo === p.no);
         if (!qs.length) return;
         body += `<div class="pbar"><span>PART ${pad2(p.no)}</span> ${escapeHtml(p.title)}<em>${qs.length}</em></div>`;
-        qs.forEach(q => { body += qCard(q, p.questions.indexOf(q), { derived: true }); });
+        body += `<div class="qgrid">${qs.map(q => qCard(q, p.questions.indexOf(q), { derived: true })).join('')}</div>`;
       });
     });
   }
@@ -1012,14 +1057,67 @@ function refreshFilterCounts() {
 function setZoom(z) {
   S.zoom = clamp(Math.round(z * 100) / 100, 0.5, 4);
   const val = $('#pzVal');
-  if (val) val.textContent = Math.abs(S.zoom - 1) < 0.001 ? '맞춤' : Math.round(S.zoom * 100) + '%';
+  if (val) val.textContent = Math.round(S.zoom * 100) + '%';
   const fit = $('#pzFit'); if (fit) fit.disabled = Math.abs(S.zoom - 1) < 0.001;
   paintSpread();
 }
 function setSpread(n) {
   S.spread = n === 1 ? 1 : 2;
+  navTick++;
   $$('#spreadSeg button').forEach(b => b.classList.toggle('on', parseInt(b.dataset.sp, 10) === S.spread));
-  if (S.view === 'read') { S.page = clamp(S.page, 1, BOOK.pages); render(); }
+  if (S.view === 'read') { S.page = clamp(S.page, 1, BOOK.pages); render(); schedulePosSave(); }
+}
+
+/* ─────────────── 지금 보는 이론 쪽 인쇄 ───────────────
+   화면 캔버스는 건드리지 않고, 인쇄용 고해상도(폭 1600px) 사본을 따로 그려 용지에만 올린다.
+   상단 바·레일·화살표는 @media print에서 숨겨지고 페이지 그림만 남는다. */
+let printing = false;
+async function printCurrent() {
+  if (printing) return;
+  if (!BOOK.doc || S.view !== 'read') { toast('이론 화면에서 인쇄할 수 있어요'); return; }
+  printing = true;
+  const pb = $('#printBtn'); if (pb) pb.disabled = true;
+  let holder = null, styleEl = null;
+  const clean = () => {
+    if (holder) {
+      $$('canvas', holder).forEach(c => { try { c.width = 0; c.height = 0; } catch (e) { } });
+      holder.remove();
+    }
+    if (styleEl) styleEl.remove();
+    document.body.classList.remove('printing');
+    const b = $('#printBtn'); if (b) b.disabled = false;
+    holder = null; styleEl = null; printing = false;
+  };
+  try {
+    const pages = visiblePages().filter(n => n <= BOOK.pages);
+    holder = document.createElement('div');
+    holder.className = 'printsheet' + (pages.length === 1 ? ' single' : '');
+    holder.setAttribute('aria-hidden', 'true');
+    const row = document.createElement('div');
+    row.className = 'psrow';
+    for (const n of pages) {
+      const src = await pageCanvas(n, 1600);
+      const c = document.createElement('canvas');
+      c.width = src.width; c.height = src.height;
+      c.getContext('2d', { alpha: false }).drawImage(src, 0, 0);
+      row.appendChild(c);
+    }
+    holder.appendChild(row);
+    document.body.appendChild(holder);
+    styleEl = document.createElement('style');
+    styleEl.id = 'printPageSize';
+    styleEl.textContent = pages.length === 1 ? '@page{size:A4 portrait;margin:12mm}' : '@page{size:A4 landscape;margin:8mm}';
+    document.head.appendChild(styleEl);
+    document.body.classList.add('printing');
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    window.addEventListener('afterprint', clean, { once: true });
+    setTimeout(clean, 6000);
+    window.print();
+  } catch (e) {
+    console.warn('print fail', e);
+    clean();
+    toast('인쇄를 준비하지 못했어요');
+  }
 }
 
 /* ── 목차 서랍 ── */
@@ -1103,6 +1201,17 @@ function boot() {
   $('#wrongBtn').onclick = openWrong;
   $('#setBtnTop').onclick = openSet;
   $('#lockBtn').onclick = lockNow;
+  $('#printBtn').onclick = printCurrent;
+  $('#barQuiz').onclick = () => {
+    const d = $('#barQuiz').dataset.quiz;
+    if (!d) return;
+    const [sk, pn] = d.split('#');
+    openQuiz(sk, parseInt(pn, 10));
+  };
+  $$('#spreadSeg button').forEach(b => b.onclick = () => setSpread(parseInt(b.dataset.sp, 10)));
+  $('#pzOut').onclick = () => setZoom(S.zoom / 1.15);
+  $('#pzIn').onclick = () => setZoom(S.zoom * 1.15);
+  $('#pzFit').onclick = () => setZoom(1);
   $('#drClose').onclick = closeDrawer;
   $$('#drawer [data-close]').forEach(el => el.onclick = closeDrawer);
 
