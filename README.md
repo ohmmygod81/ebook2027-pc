@@ -1,8 +1,8 @@
-# ebook2027-pc
+# serch (PC용 2쪽 펼침 전자책)
 
 2027 전기기사 필기 치트키 **PC용 2쪽 펼침 전자책**.
 
-- 주소: https://ohmmygod81.github.io/ebook2027-pc/
+- 주소: https://ohmmygod81.github.io/serch/  (저장소 `ohmmygod81/serch`)
 - 앱(`ebook2027`)과 같은 기출 743문제·회독(O·△·✕)·오답노트·동기화(`choi_ebook`)를 그대로 쓰고,
   이론은 PC 큰 화면에 맞춰 **왼쪽·오른쪽 두 쪽을 나란히** 띄운다.
 
