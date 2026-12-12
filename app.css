@@ -7,7 +7,7 @@
   --coral:#C85A53; --coral2:#B44A43; --pink:#F7E4E3; --pink2:#FBF2F1;
   --ok:#2E2E31; --no:#C85A53;
   --shadow:0 1px 2px rgba(60,40,35,.05), 0 10px 30px -16px rgba(60,40,35,.22);
-  --hdr:44px; --rail:280px; --tap:40px; --qfs:1;
+  --hdr:44px; --rail:280px; --tocrail:292px; --tap:40px; --qfs:1;
 }
 :root.dark{
   --paper:#171514; --card:#1F1C1B; --ink:#F1EBE7; --ink2:#D6CDCA; --mut:#9C918D;
@@ -140,7 +140,8 @@ img{max-width:100%}
 .pdfstage{height:100%;display:grid;place-items:center;padding:28px 24px;overflow:auto}
 
 /* ── 이론 보기(1·2·3쪽 펼침) ── */
-.reader{height:100%;display:grid;grid-template-columns:minmax(0,1fr) var(--rail)}
+.reader{height:100%;display:grid;grid-template-columns:minmax(0,1fr) var(--rail) var(--tocrail)}
+.reader.no-toc{grid-template-columns:minmax(0,1fr) var(--rail)}
 .pagecol{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column}
 .pghead{display:none}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:0 0 auto;background:var(--card)}
@@ -195,6 +196,63 @@ img{max-width:100%}
 .prail .rnav{display:flex;gap:8px;margin-top:16px}
 .prail .rnav .btn{flex:1 1 0;justify-content:center}
 .prail .rtoc{display:block;width:100%;margin-top:10px;justify-content:center}
+
+/* ── 맨 우측 고정 목차(과목 → 치트키) ── */
+.rtoc-panel{
+  border-left:1px solid var(--line);background:var(--card);min-width:0;
+  display:flex;flex-direction:column;overflow:hidden
+}
+.rtoc-head{
+  flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:13px 8px 11px 18px;
+  border-bottom:1px solid var(--line2)
+}
+.rtoc-head b{flex:1 1 auto;font-size:14.5px;font-weight:900;letter-spacing:.01em}
+.rtoc-x{
+  flex:0 0 auto;width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:8px;
+  background:transparent;color:var(--mut);font-size:13px;line-height:1;cursor:pointer
+}
+.rtoc-x:hover{background:var(--line2);color:var(--ink2)}
+.rtoc-body{position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;padding:6px 8px 26px;scrollbar-width:thin}
+.rtoc-subj{margin:1px 0}
+.rtoc-subjbtn{
+  width:100%;display:flex;align-items:center;gap:7px;padding:9px 8px;border:0;border-radius:9px;
+  background:transparent;color:var(--ink);text-align:left;font-size:14px;font-weight:900;
+  letter-spacing:-.03em;cursor:pointer
+}
+.rtoc-subjbtn:hover{background:var(--pink2)}
+.rtoc-subjbtn.on{color:var(--coral2)}
+.rtoc-subjbtn .nm{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtoc-subjbtn .cnt{
+  flex:0 0 auto;font-size:10px;font-weight:800;color:var(--mut);font-variant-numeric:tabular-nums;
+  background:var(--line2);border-radius:999px;padding:1px 6px;line-height:1.5
+}
+.rtoc-subjbtn .chev{
+  flex:0 0 auto;width:10px;text-align:center;font-size:15px;font-weight:900;color:var(--mut);
+  transition:transform .16s ease
+}
+.rtoc-subj.open .rtoc-subjbtn .chev{transform:rotate(90deg)}
+.rtoc-keys{display:none;padding:1px 0 9px}
+.rtoc-subj.open .rtoc-keys{display:block}
+.rtoc-chap{
+  font-size:10px;font-weight:900;letter-spacing:.06em;color:var(--mut);
+  padding:9px 8px 3px 11px;border-top:1px solid var(--line2);margin-top:3px
+}
+.rtoc-subj .rtoc-keys .rtoc-chap:first-child{border-top:0;margin-top:0;padding-top:2px}
+.rtoc-key{
+  width:100%;display:flex;align-items:baseline;gap:6px;padding:5px 8px 5px 9px;border:0;border-radius:8px;
+  background:transparent;color:var(--ink2);text-align:left;font-size:12.5px;line-height:1.45;cursor:pointer
+}
+.rtoc-key:hover{background:var(--pink2)}
+.rtoc-key .no{
+  flex:0 0 auto;width:17px;font-size:10px;font-weight:900;color:var(--coral);
+  font-variant-numeric:tabular-nums;padding-top:2px
+}
+.rtoc-key .tt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtoc-key .pg{flex:0 0 auto;font-size:10px;font-weight:700;color:var(--mut);font-variant-numeric:tabular-nums}
+.rtoc-key.here{background:var(--pink2)}
+.rtoc-key.here .tt,.rtoc-key.here .no{color:var(--coral2);font-weight:900}
+:root.dark .rtoc-key.here{background:#2A2221}
+:root.dark .rtoc-subjbtn .cnt{background:#2A2422}
 
 .sidenav{
   position:absolute;top:50%;transform:translateY(-50%);z-index:12;
@@ -409,6 +467,10 @@ img{max-width:100%}
 }
 @keyframes tin{from{transform:translate(-50%,8px);opacity:0}}
 
+@media (max-width:1240px){
+  .reader,.reader.no-toc{grid-template-columns:minmax(0,1fr) var(--rail)}
+  .rtoc-panel{display:none}
+}
 @media (max-width:1180px){
   :root{--rail:240px}
   .sheet{padding:8px 14px}

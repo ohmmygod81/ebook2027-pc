@@ -52,6 +52,105 @@ const QALL = [];
 const QID = new Map();
 const STAT = { questions: 0, keys: 0 };
 const SUBJ_KEYS = {};
+/* ─────────────────────── 맨 우측 고정 목차(과목 → 치트키 쪽 이동) ─────────────────────── */
+/* data.js의 subjects[].chapters[].keys (no·title·page)를 그대로 쓴다.
+   치트키 하나가 차지하는 쪽 범위는 '다음 치트키 페이지 - 1' ~ '그 장의 끝'으로 잡아
+   지금 보고 있는 쪽이 어느 치트키인지 정확히 짚는다. */
+const TOC_SUBJ = DATA.subjects.map(s => {
+  const chs = s.chapters.map(c => ({
+    no: c.no, title: c.title, start: c.start, end: c.end,
+    keys: c.keys.map((k, i) => ({
+      no: k.no, title: k.title, page: k.page,
+      end: Math.max(k.page, (c.keys[i + 1] ? c.keys[i + 1].page - 1 : c.end))
+    }))
+  }));
+  return {
+    key: s.key, name: s.name, chs,
+    count: chs.reduce((a, c) => a + c.keys.length, 0),
+    start: chs.length ? chs[0].start : 1,
+    end: chs.length ? chs[chs.length - 1].end : 1
+  };
+});
+let tocPick = null;       /* 직접 고른 과목(단일 아코디언). null이면 지금 보는 과목을 따라간다 */
+let tocPanelOpen = true;  /* 오른쪽 목차 접기(×) */
+let tocHereId = '';       /* 직전에 가운데로 맞춘 치트키 */
+
+function tocPanelFits() { return window.innerWidth > 1240; }
+function tocSubjOfPage(n) {
+  const info = PART_OF_PAGE[n];
+  if (info) return info.subj;
+  let best = null, bd = Infinity;
+  TOC_SUBJ.forEach(s => {
+    const d = n < s.start ? s.start - n : (n > s.end ? n - s.end : 0);
+    if (d < bd) { bd = d; best = s.key; }
+  });
+  return best;
+}
+function tocActive(n) {
+  if (n == null) return null;
+  for (const s of TOC_SUBJ) {
+    if (n < s.start || n > s.end) continue;
+    for (const c of s.chs) {
+      if (n < c.start || n > c.end) continue;
+      const k = c.keys.find(x => n >= x.page && n <= x.end) || c.keys[0] || null;
+      return { subj: s.key, key: k };
+    }
+    return { subj: s.key, key: null };
+  }
+  return null;
+}
+function tocOpenOf(sk, curSubj) {
+  return tocPick ? tocPick.subj === sk : sk === curSubj;
+}
+function viewRtoc() {
+  const cur = tocActive(S.view === 'read' ? S.page : null);
+  /* 표지·간지처럼 과목이 없는 쪽이면 가장 가까운 과목(보통 첫 과목)을 펼쳐 둔다 */
+  const curSubj = cur ? cur.subj : (S.view === 'read' ? tocSubjOfPage(S.page) : null);
+  const hereSubj = cur && cur.key ? cur.subj : null;
+  const hereNo = cur && cur.key ? cur.key.no : null;
+  /* 하나만 펼치는 아코디언: 책에서 다른 과목으로 넘어가면 그 과목을 다시 따라간다 */
+  if (tocPick && tocPick.book !== curSubj) tocPick = null;
+  const old = $('#rtocBody');
+  const sc = old ? Math.round(old.scrollTop) : 0;
+  const body = TOC_SUBJ.map(s => {
+    const open = tocOpenOf(s.key, curSubj);
+    const chs = s.chs.map(c => {
+      const keys = c.keys.map(k => {
+        const here = hereSubj === s.key && hereNo === k.no;
+        return `<button class="rtoc-key${here ? ' here' : ''}" data-toc-page="${k.page}" data-toc-key="${s.key}#${k.no}" title="${escapeHtml(k.title)} · p.${k.page}쪽">
+          <span class="no">${pad2(k.no)}</span><span class="tt">${escapeHtml(k.title)}</span><span class="pg">p.${k.page}</span>
+        </button>`;
+      }).join('');
+      return `<div class="rtoc-chap">Ch ${pad2(c.no)} ${escapeHtml(c.title)}</div>${keys}`;
+    }).join('');
+    return `<div class="rtoc-subj${open ? ' open' : ''}">
+      <button class="rtoc-subjbtn${s.key === curSubj ? ' on' : ''}" data-toc-subj="${s.key}" aria-expanded="${open ? 'true' : 'false'}">
+        <span class="nm">${escapeHtml(s.name)}</span><span class="cnt">${s.count}</span><span class="chev" aria-hidden="true">›</span>
+      </button>
+      <div class="rtoc-keys">${chs}</div>
+    </div>`;
+  }).join('');
+  return `<aside class="rtoc-panel" aria-label="전체 목차">
+    <div class="rtoc-head"><b>목차</b><button class="rtoc-x" id="rtocClose" title="목차 접기" aria-label="목차 접기">✕</button></div>
+    <div class="rtoc-body" id="rtocBody" data-scroll="${sc}">${body}</div>
+  </aside>`;
+}
+function scrollTocHere() {
+  const body = $('#rtocBody');
+  if (!body) return;
+  const keep = parseFloat(body.dataset.scroll || '0') || 0;
+  const here = body.querySelector('.rtoc-key.here');
+  if (!here) { body.scrollTop = keep; return; }
+  const id = here.dataset.tocKey || '';
+  if (id && id === tocHereId) { body.scrollTop = keep; return; }
+  tocHereId = id;
+  /* 목차는 되도록 그 자리에 두고, 지금 치트키가 화면 밖일 때만 최소한으로 움직인다 */
+  const hb = here.offsetTop, he = hb + here.offsetHeight, ch = body.clientHeight;
+  let st = keep;
+  if (hb < keep + 8) st = hb - 8;
+  else if (he > keep + ch - 8) st = he - ch + 8;
+  body.scrollTop = Math.max(0, st);
+}
 
 DATA.subjects.forEach(s => {
   SUBJ_NAME[s.key] = s.name;
@@ -579,6 +678,7 @@ function render() {
 function afterRender() {
   const bar = $('#barTitle'), bp = $('#barPg');
   const hb = $('#homeBtn'); if (hb) hb.classList.toggle('on', S.view === 'lib');
+  const tb2 = $('#tocBtn'); if (tb2) tb2.classList.toggle('on', S.view === 'read' && tocPanelOpen);
   const sb = $('#setBtnTop'); if (sb) sb.classList.toggle('on', S.view === 'set');
   const wb = $('#wrongBtn'); if (wb) wb.classList.toggle('on', S.view === 'wrong');
   const rt = $('#readTools'); if (rt) rt.hidden = S.view !== 'read';
@@ -619,6 +719,7 @@ function afterRender() {
   else if (S.view === 'set') { bar.textContent = '설정'; if (bp) bp.hidden = true; }
   else { bar.textContent = '전기기사 필기 치트키'; if (bp) bp.hidden = true; }
   bindCommon();
+  if (S.view === 'read') requestAnimationFrame(scrollTocHere);
   if (window.CBT) CBT.after();          /* 과년도 회차 풀이는 그릴 때 목록을 채운다 */
 }
 
@@ -683,7 +784,7 @@ function viewRead() {
       </div>
       <button class="btn ghost sm rtoc" id="railToc">목차 열기</button>
     </aside>` : `<aside class="prail"><div class="rk">치트키 27</div><h3>${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : pages[0]}쪽</h3><div class="rm">표지·간지처럼 PART 정보가 없는 쪽이에요.</div><button class="btn ghost sm rtoc" id="railToc2">목차 열기</button></aside>`;
-  return `<div class="reader">
+  return `<div class="reader${tocPanelOpen ? '' : ' no-toc'}">
     <div class="pagecol">
       <div class="sheet" id="sheet">
         <div class="spread" id="spread">
@@ -695,7 +796,7 @@ function viewRead() {
       <button class="sidenav prev" id="sidePrev" aria-label="이전 쪽">‹</button>
       <button class="sidenav next" id="sideNext" aria-label="다음 쪽">›</button>
     </div>
-    ${rail}
+    ${rail}${tocPanelOpen ? viewRtoc() : ''}
   </div>`;
 }
 
@@ -932,6 +1033,30 @@ function bindCommon() {
   on('#railNext', () => goPages(1));
   on('#railToc', openDrawer);
   on('#railToc2', openDrawer);
+  /* 맨 우측 목차: 과목명 펼치기/접기 · 치트키 → 그 쪽으로 이동 */
+  $$('#rtocBody [data-toc-subj]').forEach(b => b.onclick = () => {
+    const sk = b.dataset.tocSubj;
+    const open = b.getAttribute('aria-expanded') !== 'true';   /* 지금 펼쳐진 과목을 다시 누르면 접기 */
+    const cur = tocActive(S.view === 'read' ? S.page : null);
+    tocPick = { book: cur ? cur.subj : null, subj: open ? sk : null };
+    $$('#rtocBody .rtoc-subj').forEach(box => {
+      const btn = box.querySelector('[data-toc-subj]');
+      const on = !!tocPick.subj && !!btn && btn.dataset.tocSubj === tocPick.subj;
+      box.classList.toggle('open', on);
+      if (btn) btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    });
+    /* 펼친 과목 이름이 목차 맨 위에 오게 해서, 어느 과목을 보고 있는지 바로 보이게 한다 */
+    const body = $('#rtocBody'), box = b.parentNode;
+    if (body && box && tocPick.subj) {
+      requestAnimationFrame(() => { if (tocPick && tocPick.subj === sk) body.scrollTop = Math.max(0, box.offsetTop - 2); });
+    }
+  });
+  $$('#rtocBody [data-toc-page]').forEach(b => b.onclick = () => openPage(parseInt(b.dataset.tocPage, 10)));
+  on('#rtocClose', () => {
+    tocPanelOpen = false;
+    render();
+    toast('오른쪽 목차를 접었어요 · 위 목차 버튼으로 다시 열 수 있어요');
+  });
   on('#sidePrev', () => goPages(-1));
   on('#sideNext', () => goPages(1));
   on('#pzOut', () => setZoom(S.zoom / 1.15));
@@ -1217,7 +1342,10 @@ async function boot() {
   });
   document.title = '전기기사 치트키 2027 · PC';
   $('#homeBtn').onclick = goHome;
-  $('#tocBtn').onclick = openDrawer;
+  $('#tocBtn').onclick = () => {
+    if (S.view === 'read' && tocPanelFits()) { tocPanelOpen = !tocPanelOpen; render(); return; }
+    openDrawer();
+  };
   $('#wrongBtn').onclick = openWrong;
   $('#setBtnTop').onclick = openSet;
   $('#printBtn').onclick = printCurrent;
