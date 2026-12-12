@@ -4,7 +4,7 @@
    - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261212a';
+const V = '20261212b';
 const BOOK_PARTS = ['book.part1', 'book.part2'];
 const BOOK_BYTES = 31182706;
 const SYURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook.json';
@@ -117,7 +117,8 @@ function scheduleSync() { if (syncTimer) clearTimeout(syncTimer); syncTimer = se
 async function syncPut() {
   if (!unlocked) return;
   try {
-    /* PATCH = 이 노드의 일부 칸만 갱신. 아이폰 앱이 적어 둔 다른 칸(unit·lastPage)은 건드리지 않는다 */
+    /* 보내기 전에 서버 값을 먼저 읽어 더 새로운 기록(다른 기기에서 방금 푼 것)을 합친다 */
+    await mergeFromServer();
     const r = await fetch(SYURL, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ q: S.q, stars: S.stars, cycle: S.cycle, at: Date.now() })
@@ -126,18 +127,23 @@ async function syncPut() {
     paintSyncLabel();
   } catch (e) { syncLabel = '오프라인'; paintSyncLabel(); }
 }
+/* 서버(choi_ebook)에서 더 새로운 회독 기록만 이 PC로 합친다 */
+async function mergeFromServer() {
+  const r = await fetch(SYURL, { cache: 'no-store' });
+  if (!r.ok) return 0;
+  const o = await r.json(); if (!o) return 0;
+  let merged = 0;
+  for (const id in (o.q || {})) {
+    const a = S.q[id], b = o.q[id];
+    if (!b) continue;
+    if (!a || (b.ts || 0) > (a.ts || 0)) { S.q[id] = normRec(b); merged++; }
+  }
+  if (o.stars) for (const k in o.stars) if (o.stars[k]) S.stars[k] = 1;
+  return merged;
+}
 async function syncPull() {
   try {
-    const r = await fetch(SYURL, { cache: 'no-store' });
-    if (!r.ok) return;
-    const o = await r.json(); if (!o) return;
-    let merged = 0;
-    for (const id in (o.q || {})) {
-      const a = S.q[id], b = o.q[id];
-      if (!b) continue;
-      if (!a || (b.ts || 0) > (a.ts || 0)) { S.q[id] = normRec(b); merged++; }
-    }
-    if (o.stars) for (const k in o.stars) if (o.stars[k]) S.stars[k] = 1;
+    const merged = await mergeFromServer();
     syncLabel = '동기화됨';
     paintSyncLabel();
     if (merged && (S.view === 'quiz' || S.view === 'wrong' || S.view === 'lib')) render();
