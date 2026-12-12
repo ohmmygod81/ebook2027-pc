@@ -4,12 +4,15 @@
    - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261213a';
+const V = '20261213b';
+/* 책 원본(31MB)은 내용이 그대로라 따로 잡아 둔 버전을 쓴다 — 앱만 고칠 때마다 다시 받지 않도록 */
+const BOOKV = '20261213a';
 const BOOK_PARTS = ['book.part1', 'book.part2'];
 const BOOK_BYTES = 31182706;
 const SYURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook.json';
-/* 보던 위치 전용 노드 — 책 내용·비밀번호는 절대 저장하지 않고 {page, spreadMode, updatedAt}만 둔다 */
-const POSURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook_pc_pos.json';
+/* 마지막 학습 위치 전용 칸 — 아이폰·아이패드·PC가 같은 칸을 함께 쓴다.
+   책 내용·비밀번호는 절대 저장하지 않고 { view, page, unitId, qid, cyc, updatedAt }만 둔다 */
+const POSURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook_pos.json';
 
 /* 회독 칸 값: 0 = 미체크 · 1 = O(맞춤) · 3 = △(애매) · 2 = ✕(틀림) */
 const CYC_NEXT = { 0: 1, 1: 3, 3: 2, 2: 0 };
@@ -38,7 +41,8 @@ const S = {
   cycle: 1,
   filters: {},
   spread: 2,            // 1 | 2
-  zoom: 1               // 1 = 화면맞춤
+  zoom: 1,              // 1 = 화면맞춤
+  lastQid: ''           // 마지막으로 보던·누른 문제 (이어보기)
 };
 let unlocked = false;
 let syncTimer = null;
@@ -156,44 +160,125 @@ function paintSyncLabel() {
   const b = $('#setSync'); if (b) b.textContent = syncLabel;
 }
 
-/* ─── 보던 페이지 기억 & 이어보기 (Firebase 전용 노드) ───
-   시크릿 창은 localStorage가 창을 닫으면 사라지므로 서버(choi_ebook_pc_pos)에만 남긴다.
-   저장 값은 페이지 번호·쪽 보기·시각뿐이고, 잠그면 이 PC에는 아무 흔적도 남기지 않는다. */
+/* ─── 마지막 학습 위치 기억 & 이어보기 (공용 Firebase 칸) ───
+   이론 쪽 / 기출 PART / 오답노트 중 어디를 보던 중이었는지를 아이폰·아이패드와 같은 칸(choi_ebook_pos)에 적는다.
+   시크릿 창은 localStorage가 창을 닫으면 사라지므로 서버에만 남긴다.
+   저장 값은 위치뿐이고, 잠그면 이 PC에는 아무 흔적도 남기지 않는다. */
 let posTimer = null;
+let posSig = '';            /* 서버에 마지막으로 올린 위치 서명 */
+let posMuteUntil = 0;       /* 서버 위치를 받아 연 직후에는 되쓰지 않는다 */
+let posHoldUntil = 0;       /* 복원 직후 잠깐은 다시 그려도 그 자리를 지킨다 */
 let navTick = 0;
-function schedulePosSave() {
-  if (!unlocked || S.view !== 'read') return;
+
+function posSnapshot() {
+  if (S.view === 'set') return null;
+  const o = { view: S.view, page: S.page, unitId: '', qid: S.lastQid || '', cyc: S.cycle, spreadMode: S.spread, updatedAt: Date.now() };
+  if (S.view === 'quiz') { o.unitId = S.part || ''; const p = PART[S.part]; if (p) o.page = p.start; }
+  return o;
+}
+const posSignature = o => [o.view, o.page, o.unitId, o.qid, o.cyc].join('|');
+
+function schedulePosSave(delay) {
+  if (!unlocked || S.view === 'set') return;
   if (posTimer) clearTimeout(posTimer);
-  posTimer = setTimeout(posSave, 800);
+  posTimer = setTimeout(posSave, delay == null ? 800 : delay);   /* 0.8초 디바운스 */
 }
 async function posSave() {
   posTimer = null;
-  if (!unlocked || S.view !== 'read') return;
+  if (!unlocked) return;
+  if (Date.now() < posMuteUntil) return;
+  const o = posSnapshot();
+  if (!o) return;
+  const sig = posSignature(o);
+  if (sig === posSig) return;
+  posSig = sig;
   try {
     await fetch(POSURL, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ page: S.page, spreadMode: S.spread, updatedAt: Date.now() })
+      body: JSON.stringify(o)
     });
-  } catch (e) { /* 위치 저장 실패는 읽기를 막지 않는다 */ }
+  } catch (e) { posSig = ''; /* 위치 저장 실패는 읽기를 막지 않는다 */ }
 }
 async function posLoad() {
   try {
     const r = await fetch(POSURL, { cache: 'no-store' });
     if (!r.ok) return null;
     const o = await r.json();
-    if (!o || !o.page) return null;
+    if (!o || !o.view) return null;
     return o;
   } catch (e) { return null; }
 }
+/* 기출·오답노트에서 그 문제 카드 위로 */
+function scrollToQid(qid) {
+  const el = qid ? document.getElementById('q-' + qid) : null;
+  if (!el) return false;
+  const bar = $('#bar');
+  const off = (bar ? bar.getBoundingClientRect().height : 0) + 6;   /* 상단 바 바로 아래 = '지금 보는 문제' 기준선 */
+  const top = el.getBoundingClientRect().top + (window.scrollY || 0);
+  window.scrollTo(0, Math.max(0, Math.round(top - off)));
+  return true;
+}
+/* 문제를 누르거나 풀이·회독·별표를 다룰 때 그 문제를 위치로 */
+function markQuizPos(qid) {
+  if (qid) S.lastQid = qid;
+  schedulePosSave(600);
+}
+/* 스크롤로 지나간 마지막 문제 카드를 위치로 (기출·오답노트) */
+let quizScrollTimer = null;
+function trackQuizPos() {
+  if (!unlocked || (S.view !== 'quiz' && S.view !== 'wrong')) return;
+  const cards = $$('.qcard');
+  if (!cards.length) return;
+  const bar = $('#bar');
+  const off = (bar ? bar.getBoundingClientRect().height : 0) + 8;
+  let pick = cards[0];
+  for (const c of cards) { if (c.getBoundingClientRect().top - off <= 2) pick = c; else break; }
+  const qid = pick.dataset.qid;
+  if (qid && qid !== S.lastQid) { S.lastQid = qid; schedulePosSave(900); }
+}
+/* 서버(choi_ebook_pos)의 마지막 위치로 열기 — 시크릿 창은 항상 서버 우선 */
 async function resumePosition() {
   const tick = navTick;
   const o = await posLoad();
   if (!o || !unlocked || navTick !== tick || S.view !== 'lib') return;
-  const p = clamp(parseInt(o.page, 10) || 1, 1, BOOK.pages);
-  const sp = parseInt(o.spreadMode, 10) === 1 ? 1 : 2;
-  S.spread = sp; S.page = p; S.view = 'read';
-  render();
-  toast(`${p}쪽부터 이어서 봅니다`);
+  const cyc = parseInt(o.cyc, 10);
+  if (cyc >= 1 && cyc <= 5) S.cycle = cyc;
+  posMuteUntil = Date.now() + 2000;
+  if (o.view === 'read') {
+    const p = clamp(parseInt(o.page, 10) || 1, 1, BOOK.pages);
+    const sp = parseInt(o.spreadMode, 10);
+    if (sp === 1 || sp === 2) S.spread = sp;
+    S.page = p; S.view = 'read';
+    posHoldUntil = Date.now() + 3000;
+    render();
+    posSig = posSignature(posSnapshot());
+    toast(`${p}쪽부터 이어서 봅니다`);
+    return;
+  }
+  if (o.view === 'quiz') {
+    const key = String(o.unitId || '');
+    const p = PART[key];
+    if (!p) return;
+    S.part = key; S.view = 'quiz'; S.lastQid = o.qid || '';
+    posHoldUntil = Date.now() + 3000;
+    render();
+    const sk = key.split('#')[0];
+    posSig = posSignature(posSnapshot());
+    /* 카드가 늦게 자리 잡는 경우를 위해 한 번 더 맞춘다 */
+    if (o.qid) { setTimeout(() => scrollToQid(o.qid), 60); setTimeout(() => scrollToQid(o.qid), 400); setTimeout(() => scrollToQid(o.qid), 900); }
+    toast(`${SUBJ_NAME[sk] || ''} PART ${pad2(p.no)} 기출부터 이어서 봅니다`);
+    return;
+  }
+  if (o.view === 'wrong') {
+    S.view = 'wrong'; S.lastQid = o.qid || '';
+    posHoldUntil = Date.now() + 3000;
+    render();
+    posSig = posSignature(posSnapshot());
+    if (o.qid) { setTimeout(() => scrollToQid(o.qid), 60); setTimeout(() => scrollToQid(o.qid), 400); setTimeout(() => scrollToQid(o.qid), 900); }
+    toast('오답노트부터 이어서 봅니다');
+    return;
+  }
+  posSig = posSignature(posSnapshot());
 }
 
 /* ─────────────────────── PDF: 받기 · 복호화 ─────────────────────── */
@@ -232,7 +317,7 @@ async function fetchBook() {
   };
   report();
   const chunks = await Promise.all(BOOK_PARTS.map(async (name, i) => {
-    const res = await fetch(`${name}?v=${V}`, { cache: 'force-cache' });
+    const res = await fetch(`${name}?v=${BOOKV}`, { cache: 'force-cache' });
     if (!res.ok) throw new Error(`책 파일을 받지 못했어요 (${name}: HTTP ${res.status})`);
     const len = Number(res.headers.get('content-length')) || 0;
     totals[i] = len;
@@ -332,6 +417,8 @@ function enterApp() {
   $('#bar').hidden = false;
   S.page = clamp(S.page, 1, BOOK.pages);
   S.view = 'lib';
+  S.lastQid = '';
+  posSig = '';
   document.documentElement.classList.toggle('dark', S.theme === 'dark');
   render();
   syncPull();
@@ -362,7 +449,7 @@ function lockNow(reason) {
   /* 화면에 남은 캔버스·미리보기·기록까지 지운다 */
   const st = $('#stage'); if (st) st.innerHTML = '';
   const bar = $('#bar'); if (bar) bar.hidden = true;
-  S.q = {}; S.stars = {}; S.part = null; S.page = 1; S.filters = {}; S.cycle = 1;
+  S.q = {}; S.stars = {}; S.part = null; S.page = 1; S.filters = {}; S.cycle = 1; S.lastQid = '';
   S.view = 'lib';
   $('#gate').hidden = false;
   const pw = $('#pw'); if (pw) { pw.value = ''; }
@@ -544,12 +631,14 @@ function openQuiz(sk, pn) {
   navTick++;
   closeDrawer();
   S.part = `${sk}#${pn}`;
+  S.lastQid = '';
   S.view = 'quiz';
   render();
+  schedulePosSave();
 }
-function openWrong() { navTick++; closeDrawer(); S.view = 'wrong'; render(); }
+function openWrong() { navTick++; closeDrawer(); S.lastQid = ''; S.view = 'wrong'; render(); schedulePosSave(); }
 function openSet() { navTick++; closeDrawer(); S.view = 'set'; render(); }
-function goHome() { navTick++; closeDrawer(); S.view = 'lib'; render(); }
+function goHome() { navTick++; closeDrawer(); S.view = 'lib'; render(); schedulePosSave(); }
 
 /* ─────────────────────── 렌더 ─────────────────────── */
 function render() {
@@ -565,6 +654,10 @@ function render() {
   else if (S.view === 'set') stage.innerHTML = viewSet();
   window.scrollTo(0, 0);
   afterRender();
+  /* 다른 기기 위치로 연 직후 동기화 등으로 다시 그려질 때 그 자리를 지킨다 */
+  if (posHoldUntil > Date.now() && S.lastQid && (S.view === 'quiz' || S.view === 'wrong')) {
+    setTimeout(() => scrollToQid(S.lastQid), 80);
+  }
 }
 
 function afterRender() {
@@ -970,6 +1063,7 @@ function bindCards() {
       r.sels[cl] = pick;
       r.c[cl] = ok ? 1 : 2;
       r.sel = pick; r.seen = 1; r.ts = Date.now();
+      markQuizPos(id);
       scheduleSync();
       refreshCard(card, q);
     });
@@ -980,12 +1074,14 @@ function bindCards() {
       normRec(r);
       r.c[i] = cycNext(r.c[i]);
       r.ts = Date.now();
+      markQuizPos(id);
       scheduleSync();
       refreshCyc(card, r, i);
       refreshFilterCounts();
     });
     const hb = $('.hintbtn', card);
     if (hb) hb.onclick = () => {
+      markQuizPos(id);
       const box = $('.approach', card);
       const open = box.hidden;
       box.hidden = !open;
@@ -994,6 +1090,7 @@ function bindCards() {
     };
     const sb = $('.solbtn', card);
     if (sb) sb.onclick = () => {
+      markQuizPos(id);
       const box = $('.sol', card);
       const open = box.hidden;
       box.hidden = !open;
@@ -1005,6 +1102,7 @@ function bindCards() {
     if (fw) fw.onclick = () => openZoom(fw.innerHTML);
     const st = $('.star', card);
     if (st) st.onclick = () => {
+      markQuizPos(id);
       S.stars[id] = S.stars[id] ? 0 : 1;
       st.classList.toggle('on', !!S.stars[id]);
       st.textContent = S.stars[id] ? '★' : '☆';
@@ -1244,6 +1342,12 @@ function boot() {
     clearTimeout(rz);
     rz = setTimeout(() => { if (unlocked && S.view === 'read') paintSpread(); }, 140);
   });
+
+  /* 스크롤한 자리(문제 카드)를 서버 위치에 반영 */
+  window.addEventListener('scroll', () => {
+    clearTimeout(quizScrollTimer);
+    quizScrollTimer = setTimeout(trackQuizPos, 220);
+  }, { passive: true });
 
   const pw = $('#pw');
   if (pw) setTimeout(() => pw.focus(), 80);
