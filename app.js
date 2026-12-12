@@ -111,7 +111,7 @@ function curPartCard() {
     return `<div class="rtoc-cur plain">
       <div class="rc-k">치트키 27</div>
       <div class="rc-t">${lbl}</div>
-      <div class="rc-m">표지·간지처럼 PART 정보가 없는 쪽이에요</div>
+      <div class="rc-m">표지·간지</div>
     </div>`;
   }
   const part = PART[`${info.subj}#${info.part}`];
