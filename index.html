@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>검색</title>
+<title>404 Not Found</title>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=20261213b">
+<link rel="stylesheet" href="app.css?v=20261213c">
 </head>
 <body>
 
@@ -71,28 +71,28 @@
   </aside>
 </div>
 
-<!-- ── 첫 화면 잠금 ── -->
-<div id="gate" class="gate">
-  <div class="gate-card">
-    <div class="gk">문서 뷰어</div>
-    <h1 class="gt">자료<br>검색</h1>
-    <p class="gs">비밀번호를 넣으면 이 브라우저의 메모리에서만 문서를 열어요.<br>공용 PC에 파일이 저장되지 않습니다.</p>
-    <form id="gateForm" autocomplete="off">
-      <label class="gfield">
-        <span class="glab">비밀번호</span>
-        <input id="pw" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="비밀번호를 입력하세요">
-        <button type="button" class="eye" id="eyeBtn" aria-label="비밀번호 보기" title="보기">보기</button>
-      </label>
-      <button class="gopen" id="openBtn" type="submit">열기</button>
-    </form>
-    <div class="gmsg" id="gateMsg" role="status" aria-live="polite"></div>
-    <div class="gprog" id="gateProg" hidden>
-      <div class="gbar"><i id="gpFill"></i></div>
-      <div class="gptext" id="gpText">책을 받는 중… 0%</div>
+<!-- ── 첫 화면: 404 오류 페이지로 위장한 잠금 (404 더블클릭 → 비밀번호 칸) ── -->
+<div id="gate" class="gate" role="main">
+  <div class="nf">
+    <div class="nf-num" id="nfNum">404</div>
+    <h1 class="nf-tt">페이지를 찾을 수 없습니다.</h1>
+    <p class="nf-ds">입력하신 주소가 잘못되었거나, 페이지가 이동 또는 삭제되었습니다.</p>
+    <div class="nf-line"></div>
+    <div class="nf-code">오류 코드: ERR_NOT_FOUND</div>
+
+    <div class="nf-unlock" id="nfUnlock" hidden>
+      <form id="gateForm" autocomplete="off">
+        <input id="pw" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="••••••" aria-label="코드">
+        <button class="nf-go" id="openBtn" type="submit">확인</button>
+      </form>
+      <div class="nf-msg" id="gateMsg" role="status" aria-live="polite"></div>
+      <div class="nf-prog" id="gateProg" hidden>
+        <div class="nf-bar"><i id="gpFill"></i></div>
+        <div class="nf-ptext" id="gpText">불러오는 중… 0%</div>
+      </div>
     </div>
-    <p class="gnote">암호를 푼 문서와 페이지 그림은 <b>이 PC에 저장하지 않고</b> 메모리에만 둡니다.
-      <b>잠그기</b>를 누르거나 창을 닫으면 바로 사라집니다.
-      <span class="gauto">10분 동안 움직임이 없으면 자동으로 잠깁니다.</span></p>
+
+    <button class="nf-back" id="nfBack" type="button">돌아가기</button>
   </div>
 </div>
 
@@ -100,6 +100,6 @@
 
 <script src="pdf.min.js"></script>
 <script src="data.js?v=20261213b"></script>
-<script src="app.js?v=20261213b"></script>
+<script src="app.js?v=20261213c"></script>
 </body>
 </html>

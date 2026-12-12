@@ -85,52 +85,47 @@ img{max-width:100%}
   .readtools .pzgrp .pzval{min-width:36px}
 }
 
-/* ── 잠금 화면 ── */
+/* ── 잠금 화면: 404 오류 페이지 위장 ── */
 .gate{
-  position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:24px;
-  background:radial-gradient(1200px 600px at 50% -10%, #FFFFFF 0%, var(--paper) 62%);
+  position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:44px 24px;
+  background:var(--paper); overflow:auto;
 }
-:root.dark .gate{background:radial-gradient(1200px 600px at 50% -10%, #262120 0%, var(--paper) 60%)}
-.gate-card{
-  width:min(470px,94vw); background:var(--card); border:1px solid var(--line); border-radius:26px;
-  padding:34px 32px 26px; box-shadow:0 24px 70px -34px rgba(40,20,16,.45), 0 1px 2px rgba(60,40,35,.06);
-  animation:gatein .26s cubic-bezier(.2,.8,.2,1)
+.nf{width:min(540px,100%); animation:nfin .18s ease-out}
+@keyframes nfin{from{opacity:0}}
+.nf-num{
+  font-size:clamp(64px,9vw,102px); line-height:.94; font-weight:700; letter-spacing:-.055em;
+  color:var(--ink); user-select:none; -webkit-user-select:none; cursor:default;
 }
-@keyframes gatein{from{transform:translateY(8px);opacity:0}}
-.gk{font-size:10.5px;font-weight:900;letter-spacing:.22em;color:var(--coral)}
-.gt{margin:8px 0 10px;font-size:30px;line-height:1.16;font-weight:900;letter-spacing:-.05em}
-.gs{margin:0 0 22px;font-size:14px;color:var(--ink2);line-height:1.6}
-.gfield{display:block;position:relative}
-.glab{position:absolute;left:15px;top:9px;font-size:10.5px;font-weight:800;letter-spacing:.04em;color:var(--mut)}
-.gfield input{
-  width:100%;height:60px;padding:22px 74px 6px 15px;border:1px solid var(--line);border-radius:14px;
-  background:var(--paper);color:var(--ink);font-size:17px;font-weight:700;letter-spacing:.01em;outline:none;
+.nf-tt{margin:20px 0 8px; font-size:19px; line-height:1.4; font-weight:700; letter-spacing:-.02em; color:var(--ink)}
+.nf-ds{margin:0; font-size:13.5px; line-height:1.7; color:var(--mut)}
+.nf-line{height:1px; margin:30px 0 15px; background:var(--line)}
+.nf-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:11.5px; line-height:1.6; letter-spacing:.01em; color:var(--mut)}
+.nf-unlock{margin-top:16px; animation:nfdrop .16s ease-out}
+@keyframes nfdrop{from{opacity:0;transform:translateY(-3px)}}
+.nf-unlock form{display:flex; align-items:center; gap:8px; max-width:330px}
+#pw{
+  flex:1 1 auto; min-width:0; height:38px; padding:0 12px; border:1px solid var(--line); border-radius:9px;
+  background:var(--card); color:var(--ink); font-size:14px; letter-spacing:.15em; outline:none;
   transition:border-color .12s,box-shadow .12s
 }
-.gfield input:focus{border-color:#C3B6B1;box-shadow:0 0 0 4px rgba(200,90,83,.10);background:var(--card)}
-.gfield .eye{
-  position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;
-  color:var(--mut);font-size:12px;font-weight:800;cursor:pointer;padding:8px 10px;border-radius:9px
+#pw::placeholder{color:var(--mut); letter-spacing:.14em}
+#pw:focus{border-color:#C9C8CE; box-shadow:0 0 0 3px rgba(30,20,15,.05)}
+.nf-go{
+  flex:0 0 auto; height:38px; padding:0 15px; border:1px solid var(--line); border-radius:9px;
+  background:var(--card); color:var(--ink); font-size:13px; font-weight:700; cursor:pointer
 }
-.gfield .eye:hover{background:var(--line2);color:var(--ink2)}
-.gopen{
-  width:100%;margin-top:12px;height:54px;border:0;border-radius:14px;background:var(--ink);color:var(--card);
-  font-size:17px;font-weight:800;letter-spacing:-.01em;cursor:pointer;transition:opacity .12s,transform .06s
+.nf-go:hover{background:var(--line2)}
+.nf-go:disabled{opacity:.5; cursor:default}
+.nf-msg{min-height:17px; margin-top:7px; font-size:12px; font-weight:600; color:var(--coral)}
+.nf-prog{margin-top:5px; max-width:330px}
+.nf-bar{height:3px; border-radius:2px; background:var(--line2); overflow:hidden}
+.nf-bar i{display:block; height:100%; width:0; border-radius:2px; background:var(--mut); transition:width .18s}
+.nf-ptext{margin-top:7px; font-size:11.5px; color:var(--mut); font-variant-numeric:tabular-nums}
+.nf-back{
+  margin-top:24px; height:30px; padding:0 12px; border:1px solid var(--line); border-radius:8px;
+  background:transparent; color:var(--ink2); font-size:12px; font-weight:600; cursor:pointer
 }
-.gopen:hover{opacity:.9}
-.gopen:active{transform:scale(.995)}
-.gopen:disabled{opacity:.45;cursor:default}
-:root.dark .gopen{background:var(--coral);color:#fff}
-.gmsg{min-height:20px;margin-top:10px;font-size:13.5px;font-weight:700;color:var(--coral);text-align:center}
-.gmsg.ok{color:#2E7D4F}
-:root.dark .gmsg.ok{color:#7BC49A}
-.gprog{margin-top:6px}
-.gbar{height:6px;border-radius:4px;background:var(--line2);overflow:hidden}
-.gbar i{display:block;height:100%;width:0;border-radius:4px;background:var(--coral);transition:width .18s}
-.gptext{margin-top:9px;font-size:12.5px;color:var(--mut);text-align:center;font-variant-numeric:tabular-nums}
-.gnote{margin:20px 0 0;font-size:11.5px;color:var(--mut);line-height:1.65;border-top:1px solid var(--line2);padding-top:16px}
-.gnote b{color:var(--ink2)}
-.gauto{display:block;margin-top:7px;font-size:12px;font-weight:700;color:var(--ink2)}
+.nf-back:hover{background:var(--line2)}
 
 /* ── 서재 ── */
 #stage{padding:0}

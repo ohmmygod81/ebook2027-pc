@@ -4,7 +4,7 @@
    - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261213b';
+const V = '20261213c';
 /* 책 원본(31MB)은 내용이 그대로라 따로 잡아 둔 버전을 쓴다 — 앱만 고칠 때마다 다시 받지 않도록 */
 const BOOKV = '20261213a';
 const BOOK_PARTS = ['book.part1', 'book.part2'];
@@ -296,6 +296,28 @@ function setGateMsg(msg, ok) {
   el.textContent = msg || '';
   el.classList.toggle('ok', !!ok);
 }
+
+/* ── 404 위장 잠금 화면 ──
+   첫 화면은 입력칸이 없는 평범한 404 페이지다. 404 숫자를 더블클릭하면 그 아래에
+   비밀번호 칸이 조용히 나타나고, Esc 또는 다시 더블클릭하면 숨겨진다. */
+let nfOpen = false;
+function gateOpenField() {
+  const box = $('#nfUnlock'), pw = $('#pw');
+  if (!box) return;
+  nfOpen = true;
+  box.hidden = false;
+  setGateMsg('');
+  if (pw) { pw.value = ''; try { pw.focus({ preventScroll: true }); } catch (e) { pw.focus(); } }
+}
+function gateCloseField() {
+  const box = $('#nfUnlock'), pw = $('#pw');
+  nfOpen = false;
+  if (box) box.hidden = true;
+  if (pw) { pw.value = ''; pw.blur(); }
+  setGateMsg('');
+}
+function gateToggleField() { if (nfOpen) gateCloseField(); else gateOpenField(); }
+
 function setProgress(pct, text) {
   const box = $('#gateProg'), fill = $('#gpFill'), tx = $('#gpText');
   if (!box) return;
@@ -306,7 +328,7 @@ function setProgress(pct, text) {
 }
 function gateBusy(on) {
   const btn = $('#openBtn'), pw = $('#pw');
-  if (btn) { btn.disabled = on; btn.textContent = on ? '여는 중…' : '열기'; }
+  if (btn) { btn.disabled = on; btn.textContent = on ? '확인 중…' : '확인'; }
   if (pw) pw.disabled = on;
 }
 
@@ -316,12 +338,12 @@ async function fetchBook() {
   const report = () => {
     const got = loaded.reduce((a, b) => a + b, 0);
     const tot = totals.reduce((a, b) => a + b, 0) || BOOK_BYTES;
-    setProgress(got / tot * 100, `책을 받는 중… ${Math.round(got / tot * 100)}%  (${(got / 1048576).toFixed(1)}MB / ${(tot / 1048576).toFixed(1)}MB)`);
+    setProgress(got / tot * 100, `불러오는 중… ${Math.round(got / tot * 100)}%  (${(got / 1048576).toFixed(1)}MB / ${(tot / 1048576).toFixed(1)}MB)`);
   };
   report();
   const chunks = await Promise.all(BOOK_PARTS.map(async (name, i) => {
     const res = await fetch(`${name}?v=${BOOKV}`, { cache: 'force-cache' });
-    if (!res.ok) throw new Error(`책 파일을 받지 못했어요 (${name}: HTTP ${res.status})`);
+    if (!res.ok) throw new Error(`문서를 불러오지 못했어요 (${name}: HTTP ${res.status})`);
     const len = Number(res.headers.get('content-length')) || 0;
     totals[i] = len;
     if (!res.body || !res.body.getReader) {
@@ -354,11 +376,11 @@ async function fetchBook() {
 }
 
 function parseEnc(buf) {
-  if (buf.length < 41) throw new Error('책 파일이 손상되었어요');
+  if (buf.length < 41) throw new Error('문서가 손상되었어요');
   const magic = String.fromCharCode.apply(null, buf.subarray(0, 8));
-  if (magic !== 'EBOOKENC') throw new Error('책 파일 형식이 맞지 않아요');
+  if (magic !== 'EBOOKENC') throw new Error('문서 형식이 맞지 않아요');
   const iters = (buf[8] * 16777216) + (buf[9] * 65536) + (buf[10] * 256) + buf[11];
-  if (!iters || iters > 5000000) throw new Error('책 파일 형식이 맞지 않아요');
+  if (!iters || iters > 5000000) throw new Error('문서 형식이 맞지 않아요');
   return { iters, salt: buf.subarray(12, 28), iv: buf.subarray(28, 40), ct: buf.subarray(40) };
 }
 async function deriveKey(pw, salt, iters) {
@@ -370,27 +392,27 @@ async function deriveKey(pw, salt, iters) {
 }
 
 async function unlock(pw) {
-  if (!pw) { setGateMsg('비밀번호를 입력해 주세요'); $('#pw').focus(); return false; }
+  if (!pw) { $('#pw').focus(); return false; }
   gateBusy(true);
   setGateMsg('');
-  setProgress(0, '책을 받는 중… 0%');
+  setProgress(0, '불러오는 중… 0%');
   const t0 = performance.now();
   try {
     const enc = await fetchBook();
     const pkt = parseEnc(enc);
-    setProgress(100, '비밀번호를 확인하는 중…');
+    setProgress(100, '확인하는 중…');
     const key = await deriveKey(pw, pkt.salt, pkt.iters);
     let plain;
     try {
       plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: pkt.iv }, key, pkt.ct);
     } catch (e) {
       setProgress(null, null);
-      setGateMsg('비밀번호가 맞지 않아요');
+      setGateMsg('코드를 확인해 주세요');
       gateBusy(false);
       $('#pw').select();
       return false;
     }
-    setProgress(100, '페이지를 준비하는 중…');
+    setProgress(100, '여는 중…');
     const bytes = new Uint8Array(plain);
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
     const doc = await pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
@@ -407,7 +429,7 @@ async function unlock(pw) {
   } catch (e) {
     console.warn('unlock fail', e);
     setProgress(null, null);
-    setGateMsg(e && e.message ? e.message : '책을 열지 못했어요. 다시 시도해 주세요.');
+    setGateMsg(e && e.message ? e.message : '열지 못했어요. 다시 시도해 주세요.');
     gateBusy(false);
     return false;
   }
@@ -416,8 +438,10 @@ async function unlock(pw) {
 function enterApp() {
   unlocked = true;
   startIdleWatch();          // 잠금을 풀면 무조작 타이머 시작
+  gateCloseField();
   $('#gate').hidden = true;
   $('#bar').hidden = false;
+  document.title = '검색';
   S.page = clamp(S.page, 1, BOOK.pages);
   S.view = 'lib';
   S.lastQid = '';
@@ -454,14 +478,15 @@ function lockNow(reason) {
   const bar = $('#bar'); if (bar) bar.hidden = true;
   S.q = {}; S.stars = {}; S.part = null; S.page = 1; S.filters = {}; S.cycle = 1; S.lastQid = '';
   S.view = 'lib';
+  document.documentElement.classList.remove('dark');   // 잠금 화면은 항상 평범한 흰 404 페이지
   $('#gate').hidden = false;
-  const pw = $('#pw'); if (pw) { pw.value = ''; }
-  const auto = reason === 'auto';
-  setGateMsg(auto ? '10분 동안 움직임이 없어 자동으로 잠갔어요. 메모리에서 책을 지웠습니다.' : '잠갔어요. 메모리에서 책을 지웠습니다.', true);
+  document.title = '404 Not Found';
+  $('#nfUnlock').hidden = true;
+  nfOpen = false;
+  setGateMsg('');
   setProgress(null, null);
   gateBusy(false);
-  setTimeout(() => { const p = $('#pw'); if (p) p.focus(); }, 60);
-  console.log('[ebook] locked · memory cleared' + (auto ? ' (idle 10min)' : ''));
+  console.log('[ebook] locked · memory cleared' + (reason === 'auto' ? ' (idle 10min)' : ''));
 }
 
 /* ─────────────────── 10분 무조작 자동 잠금 ─────────────────── */
@@ -1289,14 +1314,11 @@ function boot() {
     const pw = $('#pw').value;
     unlock(pw);
   });
-  const eye = $('#eyeBtn');
-  if (eye) eye.onclick = () => {
-    const pw = $('#pw');
-    const show = pw.type === 'password';
-    pw.type = show ? 'text' : 'password';
-    eye.textContent = show ? '숨기기' : '보기';
-    pw.focus();
-  };
+  /* 404 숫자 더블클릭 → 숨은 비밀번호 칸, 돌아가기 → 구글 */
+  const num = $('#nfNum');
+  if (num) num.addEventListener('dblclick', gateToggleField);
+  const back = $('#nfBack');
+  if (back) back.onclick = () => { window.location.href = 'https://www.google.com'; };
   $('#homeBtn').onclick = goHome;
   $('#tocBtn').onclick = openDrawer;
   $('#wrongBtn').onclick = openWrong;
@@ -1324,6 +1346,11 @@ function boot() {
   });
 
   document.addEventListener('keydown', e => {
+    /* 잠금 화면에서는 Esc 로 숨은 비밀번호 칸을 닫는다 */
+    if (!$('#gate').hidden) {
+      if (e.key === 'Escape') { if (nfOpen) { e.preventDefault(); gateCloseField(); } }
+      return;
+    }
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (e.key === 'Escape') { closeDrawer(); closeZoom(); return; }
@@ -1351,9 +1378,6 @@ function boot() {
     clearTimeout(quizScrollTimer);
     quizScrollTimer = setTimeout(trackQuizPos, 220);
   }, { passive: true });
-
-  const pw = $('#pw');
-  if (pw) setTimeout(() => pw.focus(), 80);
 }
 
 document.addEventListener('DOMContentLoaded', boot);
