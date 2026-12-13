@@ -4,7 +4,7 @@
    - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 인쇄 · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261213r';
+const V = '20261213s';
 const SYURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook.json';
 /* 마지막 학습 위치 전용 칸 — 아이폰·아이패드·PC가 같은 칸을 함께 쓴다.
    책 내용·비밀번호는 절대 저장하지 않고 { view, page, unitId, qid, cyc, updatedAt }만 둔다 */
@@ -969,7 +969,7 @@ function viewReadQ() {
           <h2 class="qi-t">${escapeHtml(SUBJ_NAME[sk] || '')} PART ${pad2(p.no)} · ${escapeHtml(p.title)} 기출 <span class="qi-c">(${n}문제)</span></h2>
           <button class="hbtn" data-page="${p.end}">‹ 이론 p.${p.end}</button>
         </div>
-        <div class="qi-sub">${escapeHtml(SUBJ_NAME[sk] || '')} · ${escapeHtml(p.chTitle)} · ${escapeHtml(pLabel(p))} · 이론 ${p.start}–${p.end}쪽 다음</div>
+        <div class="qi-sub">${escapeHtml(SUBJ_NAME[sk] || '')} · ${escapeHtml(p.chTitle)} · ${escapeHtml(pLabel(p))} · 이론 ${p.start}–${p.end}쪽 바로 다음에 이어짐</div>
         <div class="qi-bar">
           <div class="cyclebar"><span class="cbl">학습 싸이클</span><span class="seg cycseg">${cycSeg}</span></div>
           <div class="filters" id="qFilters">${chips}</div>
