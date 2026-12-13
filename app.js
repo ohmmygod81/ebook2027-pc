@@ -720,7 +720,7 @@ function render() {
 function afterRender() {
   const bar = $('#barTitle'), bp = $('#barPg');
   const hb = $('#homeBtn'); if (hb) hb.classList.toggle('on', S.view === 'lib');
-  const tb2 = $('#tocBtn'); if (tb2) tb2.classList.toggle('on', S.view === 'read' && tocPanelOpen);
+  const tb2 = $('#tocBtn'); if (tb2) tb2.classList.toggle('on', S.view === 'read' && tocPanelOpen && !window.ytOn);
   const sb = $('#setBtnTop'); if (sb) sb.classList.toggle('on', S.view === 'set');
   const wb = $('#wrongBtn'); if (wb) wb.classList.toggle('on', S.view === 'wrong');
   const rt = $('#readTools'); if (rt) rt.hidden = S.view !== 'read';
@@ -809,7 +809,7 @@ function viewLib() {
 function viewRead() {
   if (!BOOK.doc) return `<div class="pdfstage">${pdfMissingCard(true)}</div>`;
   const pages = visiblePages();
-  return `<div class="reader${tocPanelOpen ? '' : ' no-toc'}">
+  return `<div class="reader${tocPanelOpen && !window.ytOn ? '' : ' no-toc'}">
     <div class="pagecol">
       <div class="sheet" id="sheet">
         <div class="spread" id="spread">
@@ -821,7 +821,7 @@ function viewRead() {
       <button class="sidenav prev" id="sidePrev" aria-label="이전 쪽">‹</button>
       <button class="sidenav next" id="sideNext" aria-label="다음 쪽">›</button>
     </div>
-    ${tocPanelOpen ? viewRtoc() : ''}
+    ${tocPanelOpen && !window.ytOn ? viewRtoc() : ''}
   </div>`;
 }
 
@@ -1415,7 +1415,7 @@ async function boot() {
   document.title = '전기기사 치트키 2027 · PC';
   $('#homeBtn').onclick = goHome;
   $('#tocBtn').onclick = () => {
-    if (S.view === 'read' && tocPanelFits()) { tocPanelOpen = !tocPanelOpen; render(); return; }
+    if (S.view === 'read' && tocPanelFits() && !window.ytOn) { tocPanelOpen = !tocPanelOpen; render(); return; }
     openDrawer();
   };
   $('#wrongBtn').onclick = openWrong;
