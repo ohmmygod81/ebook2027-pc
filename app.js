@@ -4,7 +4,7 @@
    - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 인쇄 · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261213p';
+const V = '20261213r';
 const SYURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook.json';
 /* 마지막 학습 위치 전용 칸 — 아이폰·아이패드·PC가 같은 칸을 함께 쓴다.
    책 내용·비밀번호는 절대 저장하지 않고 { view, page, unitId, qid, cyc, updatedAt }만 둔다 */
@@ -29,9 +29,10 @@ const escapeHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '
 
 /* ───────────────────────── 상태 ───────────────────────── */
 const S = {
-  view: 'lib',          // lib | read | quiz | wrong | set
+  view: 'lib',          // lib | read | readq(이론 흐름 속 기출) | quiz | wrong | set
   page: 1,              // 이론 왼쪽 페이지
   part: null,           // 기출 PART 키 "subj#no"
+  qRet: 1,              // readq에서 '이전'을 누르면 돌아갈 이론 쪽
   theme: 'paper',
   fontScale: 1,
   cycle: 1,
@@ -225,7 +226,7 @@ function scrollTocHere() {
 function syncYtToc() {
   const host = $('#ytToc'), sep = $('#ytSep');
   if (!host || !sep) return;
-  const show = S.view === 'read' && !!window.ytOn && ytTocOpen;
+  const show = (S.view === 'read' || S.view === 'readq') && !!window.ytOn && ytTocOpen;
   if (!show) {
     if (host.firstChild) host.replaceChildren();
     host.hidden = true; sep.hidden = true;
@@ -357,8 +358,8 @@ function posSnapshot() {
     if (!x) return null;
     return { view: S.view, page: S.page, unitId: '', ex: x.ex, qid: S.lastQid || '', cyc: S.cycle, spreadMode: prefSpread, updatedAt: Date.now() };
   }
-  const o = { view: S.view, page: S.page, unitId: '', qid: S.lastQid || '', cyc: S.cycle, spreadMode: prefSpread, updatedAt: Date.now() };
-  if (S.view === 'quiz') { o.unitId = S.part || ''; const p = PART[S.part]; if (p) o.page = p.start; }
+  const o = { view: S.view === 'readq' ? 'quiz' : S.view, page: S.page, unitId: '', qid: S.lastQid || '', cyc: S.cycle, spreadMode: prefSpread, updatedAt: Date.now() };
+  if (S.view === 'quiz' || S.view === 'readq') { o.unitId = S.part || ''; const p = PART[S.part]; if (p) o.page = S.view === 'readq' ? p.end : p.start; }
   return o;
 }
 const posSignature = o => [o.view, o.page, o.unitId, o.qid, o.cyc, o.ex || ''].join('|');
@@ -413,11 +414,12 @@ function markQuizPos(qid) {
 /* 스크롤로 지나간 마지막 문제 카드를 위치로 (기출·오답노트) */
 let quizScrollTimer = null;
 function trackQuizPos() {
-  if (S.view !== 'quiz' && S.view !== 'wrong' && S.view !== 'ex') return;
+  if (S.view !== 'quiz' && S.view !== 'readq' && S.view !== 'wrong' && S.view !== 'ex') return;
   const cards = $$('.qcard');
   if (!cards.length) return;
+  const box = S.view === 'readq' ? $('#qinline') : null;
   const bar = $('#bar');
-  const off = (bar ? bar.getBoundingClientRect().height : 0) + 8;
+  const off = box ? box.getBoundingClientRect().top + 8 : (bar ? bar.getBoundingClientRect().height : 0) + 8;
   let pick = cards[0];
   for (const c of cards) { if (c.getBoundingClientRect().top - off <= 2) pick = c; else break; }
   const qid = pick.dataset.qid;
@@ -733,7 +735,19 @@ function openPage(n) {
   schedulePosSave();
 }
 function goPages(delta) {
+  if (S.view === 'readq') {
+    /* 책 속 기출: 다음 → part.end+1(다음 PART 이론), 이전 → 방금 보던 이론 펼침 */
+    const p = PART[S.part];
+    if (!p) return;
+    openPage(delta > 0 ? p.end + 1 : (S.qRet || p.end));
+    return;
+  }
   if (S.view !== 'read') return;
+  if (delta > 0) {
+    /* PART 이론의 마지막 장에서 다음을 누르면 그 PART 기출이 책 안에 열린다 */
+    const hit = partEndAtView();
+    if (hit && openReadQuiz(hit.info.subj, hit.info.part, S.page)) return;
+  }
   const step = clamp(S.spread, 1, 3);
   const next = clamp(S.page + delta * step, 1, BOOK.pages);
   if (next === S.page) return;
@@ -764,6 +778,7 @@ function render() {
   stage.className = 'view-' + S.view;
   if (S.view === 'lib') stage.innerHTML = viewLib();
   else if (S.view === 'read') stage.innerHTML = viewRead();
+  else if (S.view === 'readq') stage.innerHTML = viewReadQ();
   else if (S.view === 'quiz') stage.innerHTML = viewQuizSec();
   else if (S.view === 'wrong') stage.innerHTML = viewWrong();
   else if (S.view === 'cbt') stage.innerHTML = CBT.viewRounds();
@@ -809,6 +824,17 @@ function afterRender() {
     if (sp) sp.disabled = S.page <= 1;
     if (sn) sn.disabled = S.page + clamp(S.spread, 1, 3) - 1 >= BOOK.pages;
     paintSpread();
+  } else if (S.view === 'readq') {
+    const p = S.part ? PART[S.part] : null;
+    const sk = S.part ? S.part.split('#')[0] : '';
+    bar.textContent = p ? `${SUBJ_NAME[sk] || ''} PART ${pad2(p.no)} 기출` : '기출';
+    if (bp) bp.hidden = true;
+    const sp = $('#sidePrev'), sn = $('#sideNext');
+    if (sp) sp.disabled = false;
+    if (sn) sn.disabled = !p || p.end + 1 > BOOK.pages;
+    const qi = $('#qinline');
+    if (qi) qi.onscroll = () => { clearTimeout(quizScrollTimer); quizScrollTimer = setTimeout(trackQuizPos, 220); };
+    renderQuizList();
   } else if (S.view === 'quiz') {
     const p = S.part ? PART[S.part] : null;
     const sk = S.part ? S.part.split('#')[0] : '';
@@ -821,6 +847,7 @@ function afterRender() {
   else if (S.view === 'set') { bar.textContent = '설정'; if (bp) bp.hidden = true; }
   else { bar.textContent = '전기기사 필기 치트키'; if (bp) bp.hidden = true; }
   syncYtToc();                       /* 유튜브 칸이 열려 있으면 영상 밑에 목차를 그린다 */
+  if (window.ebookYtSync) window.ebookYtSync(false);   /* 과목·챕터에 맞는 강의로 자동 연동 */
   bindCommon();
   if (S.view === 'read') requestAnimationFrame(scrollTocHere);
   if (window.CBT) CBT.after();          /* 과년도 회차 풀이는 그릴 때 목록을 채운다 */
@@ -881,6 +908,77 @@ function viewRead() {
       </div>
       <button class="sidenav prev" id="sidePrev" aria-label="이전 쪽">‹</button>
       <button class="sidenav next" id="sideNext" aria-label="다음 쪽">›</button>
+    </div>
+    ${tocPanelOpen && !window.ytOn ? viewRtoc() : ''}
+  </div>`;
+}
+
+/* ── 이론 흐름 속 기출(readq) — 종이책처럼 PART 이론 마지막 장을 넘기면 책 안에 열린다 ── */
+function openReadQuiz(sk, pn, retPage) {
+  const key = `${sk}#${pn}`;
+  const p = PART[key];
+  if (!p || !p.questions.length) return false;
+  navTick++;
+  closeDrawer();
+  S.qRet = clamp(retPage || p.end, 1, BOOK.pages);   /* '이전(‹)'은 방금 보던 펼침으로 되돌린다 */
+  S.part = key;
+  S.page = p.end;                                    /* 상단 바·목차가 이 PART를 가리키게 */
+  S.view = 'readq';
+  render();
+  schedulePosSave();
+  return true;
+}
+/* 지금 펼침 안에 끝나는(그리고 기출이 있는) PART — 가장 앞쪽 것 */
+function partEndAtView() {
+  for (const n of visiblePages()) {
+    if (n > BOOK.pages) continue;
+    const info = PART_OF_PAGE[n];
+    if (!info) continue;
+    const p = PART[`${info.subj}#${info.part}`];
+    if (p && p.count > 0 && p.end === n) return { info, p, n };
+  }
+  return null;
+}
+
+/* 기출 카드 한 벌(상단 바·필터·싸이클) — 기출 화면·책 속 기출이 같은 것을 쓴다 */
+function quizHeadHtml(key, p, opts) {
+  const f = S.filters[key] || 'all';
+  const counts = filterCounts(p);
+  const chips = [
+    ['all', '전체', counts.all],
+    ['wrong', '✕·△ 다시 볼 문제', counts.wrong],
+    ['todo', '이번 싸이클 미풀이', counts.todo]
+  ].concat([0, 1, 2, 3, 4].map(i => ['c' + (i + 1), `${i + 1}싸이클 ✕·△`, counts.cyc[i]]))
+    .map(([id, label, n]) => `<button class="fchip${f === id ? ' on' : ''}" data-f="${id}">${label}<span class="badge">${n}</span></button>`).join('');
+  const cycSeg = [1, 2, 3, 4, 5].map(i => `<button data-cy="${i}" class="${S.cycle === i ? 'on' : ''}">${i}싸이클</button>`).join('');
+  return { chips, cycSeg };
+}
+
+function viewReadQ() {
+  const key = S.part;
+  const p = key ? PART[key] : null;
+  if (!p) return `<div class="quiz-sec"><div class="quiz-empty">PART를 찾지 못했어요. 목차에서 다시 골라 주세요.</div></div>`;
+  const [sk] = key.split('#');
+  const { chips, cycSeg } = quizHeadHtml(key, p);
+  const n = p.questions.length;
+  return `<div class="reader readq${tocPanelOpen && !window.ytOn ? '' : ' no-toc'}">
+    <div class="pagecol">
+      <div class="qinline" id="qinline">
+        <div class="qi-hd">
+          <span class="qi-k">기출</span>
+          <h2 class="qi-t">${escapeHtml(SUBJ_NAME[sk] || '')} PART ${pad2(p.no)} · ${escapeHtml(p.title)} 기출 <span class="qi-c">(${n}문제)</span></h2>
+          <button class="hbtn" data-page="${p.end}">‹ 이론 p.${p.end}</button>
+        </div>
+        <div class="qi-sub">${escapeHtml(SUBJ_NAME[sk] || '')} · ${escapeHtml(p.chTitle)} · ${escapeHtml(pLabel(p))} · 이론 ${p.start}–${p.end}쪽 다음</div>
+        <div class="qi-bar">
+          <div class="cyclebar"><span class="cbl">학습 싸이클</span><span class="seg cycseg">${cycSeg}</span></div>
+          <div class="filters" id="qFilters">${chips}</div>
+        </div>
+        ${CYC_LEGEND}
+        <div id="qlist" class="qgrid"></div>
+      </div>
+      <button class="sidenav prev" id="sidePrev" aria-label="이전 · 이론 ${p.end}쪽">‹</button>
+      <button class="sidenav next" id="sideNext" aria-label="다음 · ${p.end + 1}쪽">›</button>
     </div>
     ${tocPanelOpen && !window.ytOn ? viewRtoc() : ''}
   </div>`;
@@ -1185,7 +1283,10 @@ function bindCommon() {
       requestAnimationFrame(() => { if (tocPick && tocPick.subj === sk) body.scrollTop = Math.max(0, box.offsetTop - 2); });
     }
   });
-  $$('#rtocBody [data-toc-page]').forEach(b => b.onclick = () => openPage(parseInt(b.dataset.tocPage, 10)));
+  $$('#rtocBody [data-toc-page]').forEach(b => b.onclick = () => {
+    openPage(parseInt(b.dataset.tocPage, 10));
+    if (window.ebookYtForce) window.ebookYtForce();   /* 같은 치트키를 다시 눌러도 그 구간으로 */
+  });
   on('#rtocClose', () => {
     if (window.ytOn) {                      /* 영상 밑 목차는 영상 칸만 접고, 교재 쪽 목차 상태는 그대로 둔다 */
       ytTocOpen = false;
@@ -1470,6 +1571,31 @@ function toast(msg) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
 }
 
+/* ───────────── 지금 보는 위치를 유튜브 칸에 알려 준다 ─────────────
+   yt.js는 app.js의 상태(S)를 직접 볼 수 없으므로, 지금 보는 과목·장·치트키·PART를
+   이름째로 내려 준다. 유튜브가 꺼져 있으면 yt.js가 아무것도 하지 않는다. */
+window.ebookYtState = function () {
+  if (S.view !== 'read' && S.view !== 'readq') return null;
+  const page = S.page;
+  const cur = tocActive(page);
+  const subj = cur ? cur.subj : tocSubjOfPage(page);
+  if (!subj) return null;
+  const s = DATA.subjects.find(x => x.key === subj);
+  const ch = s ? s.chapters.find(c => page >= c.start && page <= c.end) : null;
+  const key = cur && cur.key ? cur.key : (ch ? ch.keys.find(k => page >= k.page) || null : null);
+  const info = PART_OF_PAGE[page] || null;
+  const part = info ? PART[`${info.subj}#${info.part}`] : null;
+  const hold = S.view === 'readq';   /* 기출을 푸는 동안에는 보던 강의를 끊지 않는다 */
+  return {
+    subj, name: SUBJ_NAME[subj] || '',
+    page, view: S.view, hold,
+    ch: hold ? null : (ch ? ch.no : null), chTitle: ch ? ch.title : '',
+    key: hold ? null : (key ? key.no : null), keyTitle: key ? key.title : '',
+    part: info ? info.part : null, partTitle: part ? part.title : ''
+  };
+};
+window.ebookYtForce = function () { if (window.ebookYtSync) window.ebookYtSync(true); };
+
 /* ─────────────────────── 시작 ─────────────────────── */
 S.q = {};
 S.stars = {};
@@ -1530,7 +1656,7 @@ async function boot() {
     if (e.key === 'Escape') { closeDrawer(); closeZoom(); return; }
     if (e.key === 'f' || e.key === 'F') { e.preventDefault(); fsToggle(); return; }
     if (e.key === 'm' || e.key === 'M') { e.preventDefault(); if ($('#drawer').hidden) openDrawer(); else closeDrawer(); return; }
-    if (S.view === 'read' && BOOK.doc) {
+    if ((S.view === 'read' || S.view === 'readq') && BOOK.doc) {
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goPages(1); }
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goPages(-1); }
       else if (e.key === 'Home') { e.preventDefault(); openPage(1); }

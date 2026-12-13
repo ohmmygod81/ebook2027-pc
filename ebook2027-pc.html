@@ -95,6 +95,7 @@ img{max-width:100%}
 /* ── 서재 ── */
 #stage{padding:0}
 #stage.view-read{padding:0;height:calc(100vh - var(--hdr));overflow:hidden}
+#stage.view-readq{padding:0;height:calc(100vh - var(--hdr));overflow:hidden}
 #stage.view-lib,#stage.view-quiz,#stage.view-wrong,#stage.view-set{padding:0 0 60px}
 .lib{max-width:1080px;margin:0 auto;padding:22px 24px 40px}
 .lib-hero{
@@ -296,6 +297,26 @@ img{max-width:100%}
 .sidenav:disabled{opacity:.12;pointer-events:none}
 .sidenav.prev{left:10px}
 .sidenav.next{right:10px}
+
+/* ── 책 흐름 속 기출(readq) — 이론 마지막 장을 넘기면 책 안에 기출 페이지가 열린다 ── */
+.qinline{
+  flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  padding:16px 22px 40px;container-type:inline-size
+}
+.qi-hd{display:flex;align-items:center;gap:10px;margin:0 2px 4px}
+.qi-k{
+  flex:0 0 auto;font-size:10.5px;font-weight:900;letter-spacing:.14em;color:#fff;
+  background:var(--coral);border-radius:7px;padding:3px 8px
+}
+.qi-t{margin:0;font-size:19px;font-weight:900;letter-spacing:-.04em;line-height:1.3;flex:1 1 auto;min-width:0}
+.qi-t .qi-c{font-size:12.5px;font-weight:800;color:var(--mut);letter-spacing:0;white-space:nowrap}
+.qi-sub{margin:2px 2px 10px;font-size:12.5px;color:var(--mut)}
+.qi-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:8px 0 10px}
+.qi-bar .filters{flex:1 1 320px;min-width:0}
+/* 폭이 넓으면 2열, 좁으면 1열 (창 폭이 아니라 이 영역 폭 기준) */
+#stage.view-readq .qgrid{grid-template-columns:minmax(0,1fr)}
+@container (min-width:1000px){ #stage.view-readq .qgrid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:760px){ .qinline{padding:12px 12px 32px} .qi-t{font-size:16px} }
 
 /* ── 기출 ── */
 .quiz-sec{max-width:1720px;margin:0 auto;padding:22px 24px 10px}
@@ -512,7 +533,8 @@ img{max-width:100%}
 html:fullscreen,html:-webkit-full-screen,html:-moz-full-screen{background:var(--paper);height:100%}
 html:fullscreen body,html:-webkit-full-screen body{height:100%}
 :fullscreen .bar,:-webkit-full-screen .bar{-webkit-backdrop-filter:none;backdrop-filter:none}
-:fullscreen #stage.view-read,:-webkit-full-screen #stage.view-read{height:calc(100vh - var(--hdr))}
+:fullscreen #stage.view-read,:-webkit-full-screen #stage.view-read,
+:fullscreen #stage.view-readq,:-webkit-full-screen #stage.view-readq{height:calc(100vh - var(--hdr))}
 :fullscreen .toast,:-webkit-full-screen .toast{bottom:20px}
 
 /* ── 인쇄: 지금 보는 이론 쪽만 용지에 맞춰 ── */
@@ -1401,7 +1423,7 @@ window.CBT = (function () {
    - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 인쇄 · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261213p';
+const V = '20261213r';
 const SYURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook.json';
 /* 마지막 학습 위치 전용 칸 — 아이폰·아이패드·PC가 같은 칸을 함께 쓴다.
    책 내용·비밀번호는 절대 저장하지 않고 { view, page, unitId, qid, cyc, updatedAt }만 둔다 */
@@ -1426,9 +1448,10 @@ const escapeHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '
 
 /* ───────────────────────── 상태 ───────────────────────── */
 const S = {
-  view: 'lib',          // lib | read | quiz | wrong | set
+  view: 'lib',          // lib | read | readq(이론 흐름 속 기출) | quiz | wrong | set
   page: 1,              // 이론 왼쪽 페이지
   part: null,           // 기출 PART 키 "subj#no"
+  qRet: 1,              // readq에서 '이전'을 누르면 돌아갈 이론 쪽
   theme: 'paper',
   fontScale: 1,
   cycle: 1,
@@ -1622,7 +1645,7 @@ function scrollTocHere() {
 function syncYtToc() {
   const host = $('#ytToc'), sep = $('#ytSep');
   if (!host || !sep) return;
-  const show = S.view === 'read' && !!window.ytOn && ytTocOpen;
+  const show = (S.view === 'read' || S.view === 'readq') && !!window.ytOn && ytTocOpen;
   if (!show) {
     if (host.firstChild) host.replaceChildren();
     host.hidden = true; sep.hidden = true;
@@ -1754,8 +1777,8 @@ function posSnapshot() {
     if (!x) return null;
     return { view: S.view, page: S.page, unitId: '', ex: x.ex, qid: S.lastQid || '', cyc: S.cycle, spreadMode: prefSpread, updatedAt: Date.now() };
   }
-  const o = { view: S.view, page: S.page, unitId: '', qid: S.lastQid || '', cyc: S.cycle, spreadMode: prefSpread, updatedAt: Date.now() };
-  if (S.view === 'quiz') { o.unitId = S.part || ''; const p = PART[S.part]; if (p) o.page = p.start; }
+  const o = { view: S.view === 'readq' ? 'quiz' : S.view, page: S.page, unitId: '', qid: S.lastQid || '', cyc: S.cycle, spreadMode: prefSpread, updatedAt: Date.now() };
+  if (S.view === 'quiz' || S.view === 'readq') { o.unitId = S.part || ''; const p = PART[S.part]; if (p) o.page = S.view === 'readq' ? p.end : p.start; }
   return o;
 }
 const posSignature = o => [o.view, o.page, o.unitId, o.qid, o.cyc, o.ex || ''].join('|');
@@ -1810,11 +1833,12 @@ function markQuizPos(qid) {
 /* 스크롤로 지나간 마지막 문제 카드를 위치로 (기출·오답노트) */
 let quizScrollTimer = null;
 function trackQuizPos() {
-  if (S.view !== 'quiz' && S.view !== 'wrong' && S.view !== 'ex') return;
+  if (S.view !== 'quiz' && S.view !== 'readq' && S.view !== 'wrong' && S.view !== 'ex') return;
   const cards = $$('.qcard');
   if (!cards.length) return;
+  const box = S.view === 'readq' ? $('#qinline') : null;
   const bar = $('#bar');
-  const off = (bar ? bar.getBoundingClientRect().height : 0) + 8;
+  const off = box ? box.getBoundingClientRect().top + 8 : (bar ? bar.getBoundingClientRect().height : 0) + 8;
   let pick = cards[0];
   for (const c of cards) { if (c.getBoundingClientRect().top - off <= 2) pick = c; else break; }
   const qid = pick.dataset.qid;
@@ -2130,7 +2154,19 @@ function openPage(n) {
   schedulePosSave();
 }
 function goPages(delta) {
+  if (S.view === 'readq') {
+    /* 책 속 기출: 다음 → part.end+1(다음 PART 이론), 이전 → 방금 보던 이론 펼침 */
+    const p = PART[S.part];
+    if (!p) return;
+    openPage(delta > 0 ? p.end + 1 : (S.qRet || p.end));
+    return;
+  }
   if (S.view !== 'read') return;
+  if (delta > 0) {
+    /* PART 이론의 마지막 장에서 다음을 누르면 그 PART 기출이 책 안에 열린다 */
+    const hit = partEndAtView();
+    if (hit && openReadQuiz(hit.info.subj, hit.info.part, S.page)) return;
+  }
   const step = clamp(S.spread, 1, 3);
   const next = clamp(S.page + delta * step, 1, BOOK.pages);
   if (next === S.page) return;
@@ -2161,6 +2197,7 @@ function render() {
   stage.className = 'view-' + S.view;
   if (S.view === 'lib') stage.innerHTML = viewLib();
   else if (S.view === 'read') stage.innerHTML = viewRead();
+  else if (S.view === 'readq') stage.innerHTML = viewReadQ();
   else if (S.view === 'quiz') stage.innerHTML = viewQuizSec();
   else if (S.view === 'wrong') stage.innerHTML = viewWrong();
   else if (S.view === 'cbt') stage.innerHTML = CBT.viewRounds();
@@ -2206,6 +2243,17 @@ function afterRender() {
     if (sp) sp.disabled = S.page <= 1;
     if (sn) sn.disabled = S.page + clamp(S.spread, 1, 3) - 1 >= BOOK.pages;
     paintSpread();
+  } else if (S.view === 'readq') {
+    const p = S.part ? PART[S.part] : null;
+    const sk = S.part ? S.part.split('#')[0] : '';
+    bar.textContent = p ? `${SUBJ_NAME[sk] || ''} PART ${pad2(p.no)} 기출` : '기출';
+    if (bp) bp.hidden = true;
+    const sp = $('#sidePrev'), sn = $('#sideNext');
+    if (sp) sp.disabled = false;
+    if (sn) sn.disabled = !p || p.end + 1 > BOOK.pages;
+    const qi = $('#qinline');
+    if (qi) qi.onscroll = () => { clearTimeout(quizScrollTimer); quizScrollTimer = setTimeout(trackQuizPos, 220); };
+    renderQuizList();
   } else if (S.view === 'quiz') {
     const p = S.part ? PART[S.part] : null;
     const sk = S.part ? S.part.split('#')[0] : '';
@@ -2218,6 +2266,7 @@ function afterRender() {
   else if (S.view === 'set') { bar.textContent = '설정'; if (bp) bp.hidden = true; }
   else { bar.textContent = '전기기사 필기 치트키'; if (bp) bp.hidden = true; }
   syncYtToc();                       /* 유튜브 칸이 열려 있으면 영상 밑에 목차를 그린다 */
+  if (window.ebookYtSync) window.ebookYtSync(false);   /* 과목·챕터에 맞는 강의로 자동 연동 */
   bindCommon();
   if (S.view === 'read') requestAnimationFrame(scrollTocHere);
   if (window.CBT) CBT.after();          /* 과년도 회차 풀이는 그릴 때 목록을 채운다 */
@@ -2278,6 +2327,77 @@ function viewRead() {
       </div>
       <button class="sidenav prev" id="sidePrev" aria-label="이전 쪽">‹</button>
       <button class="sidenav next" id="sideNext" aria-label="다음 쪽">›</button>
+    </div>
+    ${tocPanelOpen && !window.ytOn ? viewRtoc() : ''}
+  </div>`;
+}
+
+/* ── 이론 흐름 속 기출(readq) — 종이책처럼 PART 이론 마지막 장을 넘기면 책 안에 열린다 ── */
+function openReadQuiz(sk, pn, retPage) {
+  const key = `${sk}#${pn}`;
+  const p = PART[key];
+  if (!p || !p.questions.length) return false;
+  navTick++;
+  closeDrawer();
+  S.qRet = clamp(retPage || p.end, 1, BOOK.pages);   /* '이전(‹)'은 방금 보던 펼침으로 되돌린다 */
+  S.part = key;
+  S.page = p.end;                                    /* 상단 바·목차가 이 PART를 가리키게 */
+  S.view = 'readq';
+  render();
+  schedulePosSave();
+  return true;
+}
+/* 지금 펼침 안에 끝나는(그리고 기출이 있는) PART — 가장 앞쪽 것 */
+function partEndAtView() {
+  for (const n of visiblePages()) {
+    if (n > BOOK.pages) continue;
+    const info = PART_OF_PAGE[n];
+    if (!info) continue;
+    const p = PART[`${info.subj}#${info.part}`];
+    if (p && p.count > 0 && p.end === n) return { info, p, n };
+  }
+  return null;
+}
+
+/* 기출 카드 한 벌(상단 바·필터·싸이클) — 기출 화면·책 속 기출이 같은 것을 쓴다 */
+function quizHeadHtml(key, p, opts) {
+  const f = S.filters[key] || 'all';
+  const counts = filterCounts(p);
+  const chips = [
+    ['all', '전체', counts.all],
+    ['wrong', '✕·△ 다시 볼 문제', counts.wrong],
+    ['todo', '이번 싸이클 미풀이', counts.todo]
+  ].concat([0, 1, 2, 3, 4].map(i => ['c' + (i + 1), `${i + 1}싸이클 ✕·△`, counts.cyc[i]]))
+    .map(([id, label, n]) => `<button class="fchip${f === id ? ' on' : ''}" data-f="${id}">${label}<span class="badge">${n}</span></button>`).join('');
+  const cycSeg = [1, 2, 3, 4, 5].map(i => `<button data-cy="${i}" class="${S.cycle === i ? 'on' : ''}">${i}싸이클</button>`).join('');
+  return { chips, cycSeg };
+}
+
+function viewReadQ() {
+  const key = S.part;
+  const p = key ? PART[key] : null;
+  if (!p) return `<div class="quiz-sec"><div class="quiz-empty">PART를 찾지 못했어요. 목차에서 다시 골라 주세요.</div></div>`;
+  const [sk] = key.split('#');
+  const { chips, cycSeg } = quizHeadHtml(key, p);
+  const n = p.questions.length;
+  return `<div class="reader readq${tocPanelOpen && !window.ytOn ? '' : ' no-toc'}">
+    <div class="pagecol">
+      <div class="qinline" id="qinline">
+        <div class="qi-hd">
+          <span class="qi-k">기출</span>
+          <h2 class="qi-t">${escapeHtml(SUBJ_NAME[sk] || '')} PART ${pad2(p.no)} · ${escapeHtml(p.title)} 기출 <span class="qi-c">(${n}문제)</span></h2>
+          <button class="hbtn" data-page="${p.end}">‹ 이론 p.${p.end}</button>
+        </div>
+        <div class="qi-sub">${escapeHtml(SUBJ_NAME[sk] || '')} · ${escapeHtml(p.chTitle)} · ${escapeHtml(pLabel(p))} · 이론 ${p.start}–${p.end}쪽 다음</div>
+        <div class="qi-bar">
+          <div class="cyclebar"><span class="cbl">학습 싸이클</span><span class="seg cycseg">${cycSeg}</span></div>
+          <div class="filters" id="qFilters">${chips}</div>
+        </div>
+        ${CYC_LEGEND}
+        <div id="qlist" class="qgrid"></div>
+      </div>
+      <button class="sidenav prev" id="sidePrev" aria-label="이전 · 이론 ${p.end}쪽">‹</button>
+      <button class="sidenav next" id="sideNext" aria-label="다음 · ${p.end + 1}쪽">›</button>
     </div>
     ${tocPanelOpen && !window.ytOn ? viewRtoc() : ''}
   </div>`;
@@ -2582,7 +2702,10 @@ function bindCommon() {
       requestAnimationFrame(() => { if (tocPick && tocPick.subj === sk) body.scrollTop = Math.max(0, box.offsetTop - 2); });
     }
   });
-  $$('#rtocBody [data-toc-page]').forEach(b => b.onclick = () => openPage(parseInt(b.dataset.tocPage, 10)));
+  $$('#rtocBody [data-toc-page]').forEach(b => b.onclick = () => {
+    openPage(parseInt(b.dataset.tocPage, 10));
+    if (window.ebookYtForce) window.ebookYtForce();   /* 같은 치트키를 다시 눌러도 그 구간으로 */
+  });
   on('#rtocClose', () => {
     if (window.ytOn) {                      /* 영상 밑 목차는 영상 칸만 접고, 교재 쪽 목차 상태는 그대로 둔다 */
       ytTocOpen = false;
@@ -2867,6 +2990,31 @@ function toast(msg) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
 }
 
+/* ───────────── 지금 보는 위치를 유튜브 칸에 알려 준다 ─────────────
+   yt.js는 app.js의 상태(S)를 직접 볼 수 없으므로, 지금 보는 과목·장·치트키·PART를
+   이름째로 내려 준다. 유튜브가 꺼져 있으면 yt.js가 아무것도 하지 않는다. */
+window.ebookYtState = function () {
+  if (S.view !== 'read' && S.view !== 'readq') return null;
+  const page = S.page;
+  const cur = tocActive(page);
+  const subj = cur ? cur.subj : tocSubjOfPage(page);
+  if (!subj) return null;
+  const s = DATA.subjects.find(x => x.key === subj);
+  const ch = s ? s.chapters.find(c => page >= c.start && page <= c.end) : null;
+  const key = cur && cur.key ? cur.key : (ch ? ch.keys.find(k => page >= k.page) || null : null);
+  const info = PART_OF_PAGE[page] || null;
+  const part = info ? PART[`${info.subj}#${info.part}`] : null;
+  const hold = S.view === 'readq';   /* 기출을 푸는 동안에는 보던 강의를 끊지 않는다 */
+  return {
+    subj, name: SUBJ_NAME[subj] || '',
+    page, view: S.view, hold,
+    ch: hold ? null : (ch ? ch.no : null), chTitle: ch ? ch.title : '',
+    key: hold ? null : (key ? key.no : null), keyTitle: key ? key.title : '',
+    part: info ? info.part : null, partTitle: part ? part.title : ''
+  };
+};
+window.ebookYtForce = function () { if (window.ebookYtSync) window.ebookYtSync(true); };
+
 /* ─────────────────────── 시작 ─────────────────────── */
 S.q = {};
 S.stars = {};
@@ -2927,7 +3075,7 @@ async function boot() {
     if (e.key === 'Escape') { closeDrawer(); closeZoom(); return; }
     if (e.key === 'f' || e.key === 'F') { e.preventDefault(); fsToggle(); return; }
     if (e.key === 'm' || e.key === 'M') { e.preventDefault(); if ($('#drawer').hidden) openDrawer(); else closeDrawer(); return; }
-    if (S.view === 'read' && BOOK.doc) {
+    if ((S.view === 'read' || S.view === 'readq') && BOOK.doc) {
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goPages(1); }
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goPages(-1); }
       else if (e.key === 'Home') { e.preventDefault(); openPage(1); }
@@ -2985,8 +3133,24 @@ body.yt-on #stage{margin-right:var(--ytw,40vw)}
 body.yt-drag{user-select:none;cursor:col-resize}
 body.yt-drag .ytbox iframe{pointer-events:none}
 
-/* 위쪽 고정: 주소 입력폼 + 영상 + '유튜브에서 열기' (flex-shrink:0 — 줄어들지 않는다) */
+/* 위쪽 고정: 자동 연동 줄 + (직접 입력일 때) 주소폼 + 영상 + '유튜브에서 열기' */
 .yt-top{flex:0 0 auto;display:flex;flex-direction:column;gap:10px;padding:12px 12px 11px;min-height:0}
+.yt-bar{display:flex;align-items:center;gap:8px;min-width:0}
+.yt-auto{
+  flex:1 1 auto;min-width:0;font-size:11.5px;font-weight:800;letter-spacing:-.02em;color:var(--coral2);
+  background:var(--pink2);border:1px solid var(--pink);border-radius:8px;padding:4px 9px;line-height:1.45;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.yt-auto.idle{color:var(--mut);background:var(--line2);border-color:var(--line);font-weight:700}
+:root.dark .yt-auto{background:#2A2221;border-color:#4A3A38;color:#F0A9A2}
+:root.dark .yt-auto.idle{background:#241F1E;border-color:#3A3230;color:var(--mut)}
+.yt-mode{
+  flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--ink2);
+  border-radius:8px;padding:4px 10px;font-size:11.5px;font-weight:800;line-height:1.5;cursor:pointer;white-space:nowrap
+}
+.yt-mode:hover{background:var(--pink2);border-color:var(--pink)}
+.yt-mode.on{background:var(--ink);border-color:var(--ink);color:var(--card)}
+:root.dark .yt-mode.on{background:var(--coral);border-color:var(--coral);color:#fff}
 .ytpane form{display:flex;gap:6px}
 .ytpane input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px}
 .ytpane .btn{flex:0 0 auto}
@@ -3015,7 +3179,11 @@ body.yt-drag .ytbox iframe{pointer-events:none}
 <div class="ytgrip" id="ytGrip" title="끌어서 영상 크기 조절 · 더블클릭하면 기본 크기" hidden></div>
 <aside class="ytpane" id="ytPane" aria-label="유튜브" hidden>
   <div class="yt-top" id="ytTop">
-    <form id="ytForm"><input id="ytUrl" type="text" placeholder="유튜브 주소 붙여넣기" autocomplete="off"><button class="btn sm" type="submit">재생</button></form>
+    <div class="yt-bar">
+      <span class="yt-auto" id="ytAuto">⚡ 자동 연동</span>
+      <button class="yt-mode" id="ytModeBtn" type="button" aria-pressed="false">직접 입력</button>
+    </div>
+    <form id="ytForm" hidden><input id="ytUrl" type="text" placeholder="유튜브 주소 붙여넣기" autocomplete="off"><button class="btn sm" type="submit">재생</button></form>
     <div class="ytbox" id="ytBox">영상 주소를 넣고 재생을 눌러 주세요</div>
     <a id="ytOpen" target="_blank" rel="noopener noreferrer" hidden>안 나오면 유튜브에서 열기 ↗</a>
     <p id="ytWarn" hidden>지금은 파일을 직접 연 상태라 유튜브가 재생을 막을 수 있어요(오류 153). 인터넷 주소(GitHub Pages)로 열면 됩니다.</p>
@@ -3024,10 +3192,29 @@ body.yt-drag .ytbox iframe{pointer-events:none}
   <div class="yttoc" id="ytToc" hidden></div>
 </aside>
 <script>
+/* 2027 개정판 전기치트키 6과목 — 유튜브 영상 ID와 PART·CheatKey·장별 시작 초.
+   생성: work/_ytmap_build/gen_ytmap.py (원본 데이터는 읽기만 함). */
+window.YTMAP={"circuit":{"name":"회로이론","vid":"kfSxCJ3ggZM","parts":{"1":48,"2":4642,"3":7967,"4":13977,"5":16832,"6":20526,"7":22853,"8":24522,"9":26482,"10":26986,"11":28493,"12":30700,"13":31350,"14":33577},"keys":{"1":48,"2":813,"3":1641,"4":4276,"5":4642,"6":6275,"7":7247,"8":7967,"9":9063,"10":10874,"11":12398,"12":13977,"13":15569,"14":16441,"15":16832,"16":18302,"17":20526,"18":20799,"19":21988,"20":22853,"21":24522,"22":25457,"23":26482,"24":26986,"25":27792,"26":28493,"27":29351,"28":30700,"29":31350,"30":31992,"31":33577,"32":35170},"chs":{"1":48,"2":4642,"3":7967,"5":13977,"6":16832,"7":22853,"8":24522,"9":26482,"10":30700,"11":33577}},"control":{"name":"제어공학","vid":"jTbuOHX0mrM","parts":{"1":86,"2":1218,"3":2329,"4":4271,"5":5694,"6":6600,"7":7978,"8":8815,"9":10192,"10":12266,"11":13145,"12":14323,"13":14852,"14":16811},"keys":{"1":86,"2":674,"3":1218,"4":2329,"5":3177,"6":4271,"7":5694,"8":5891,"9":6070,"10":6600,"11":7978,"12":8815,"14":10192,"15":10333,"16":11240,"17":11851,"18":12266,"19":12527,"20":12892,"21":13145,"22":13616,"23":13886,"24":14323,"25":14703,"26":14852,"27":16811},"chs":{"1":86,"2":2329,"3":5694,"4":10192,"5":12266,"6":13145,"7":14852}},"emag":{"name":"전기자기학","vid":"peD9nyZQTQI","parts":{"1":211,"2":2358,"3":3917,"4":4723,"5":5765,"6":6216,"7":6848,"8":7380,"9":8028,"10":9313,"11":10139,"12":12058,"13":13696,"14":14706,"15":15997,"16":17443,"17":17920,"18":19104,"19":20377,"20":20826,"21":21088,"22":21859,"23":22492,"24":23215,"25":23606,"26":24791,"27":25260,"28":26377,"29":27192,"30":27932,"31":28651,"32":29279,"33":29660,"34":30171,"35":30739,"36":31268,"37":31700,"38":32360,"39":32483},"keys":{"0":211,"1":2358,"2":3917,"3":4723,"4":5765,"5":6216,"6":6848,"7":7380,"8":8028,"9":9313,"10":10139,"11":12058,"12":13696,"13":14706,"14":15997,"15":17443,"16":17920,"17":19104,"18":20377,"19":20826,"20":21088,"21":21859,"22":22492,"23":23215,"24":23606,"25":24791,"26":25260,"27":26377,"28":27192,"29":27932,"30":28651,"31":29279,"32":29660,"33":30171,"34":30739,"35":31268,"36":31700,"37":32360,"38":32483},"chs":{"0":211,"1":2358,"2":9313,"3":14706,"4":19104,"5":21088,"6":25260,"7":27192,"8":27932,"9":31268}},"machine":{"name":"전기기기","vid":"jOGmsmDVpxA","parts":{"1":239,"2":1635,"3":2034,"4":2775,"5":5543,"6":6823,"7":7689,"8":8909,"9":10489,"10":11320,"11":12969,"12":15518,"13":16807,"14":18660,"15":20319,"16":22588},"keys":{"0":0,"1":239,"2":997,"3":1635,"4":2034,"5":2201,"6":2480,"7":2775,"8":5543,"9":6190,"10":6823,"11":7689,"12":8279,"13":8555,"14":8909,"15":9569,"16":10143,"17":10489,"18":10909,"19":11320,"20":12107,"21":12764,"22":12969,"23":13513,"24":13907,"25":14426,"26":15518,"27":16027,"28":16807,"29":17466,"30":17687,"31":18660,"32":18976,"33":19648,"34":20319,"35":21046,"36":21264,"37":21656,"38":22588,"40":22588,"41":12764},"chs":{"1":239,"2":7689,"3":11320,"4":18660,"5":22588}},"power":{"name":"전력공학","vid":"TvFldFyXXuo","parts":{"1":0,"2":303,"3":1129,"4":1686,"5":2279,"6":2888,"7":3487,"8":4032,"9":4467,"10":5461,"11":5585,"12":7685,"13":8366,"14":9160,"15":9364,"16":10421,"17":10787,"18":11709,"19":11912,"20":12356,"21":12545,"22":13237,"23":13570,"24":14121,"25":15369,"26":15748,"27":15957,"28":16612,"29":17147,"30":17447,"31":17589,"32":17735,"33":18110,"34":18907,"35":19491,"36":20320,"37":20672,"38":21420,"39":21886,"40":22458,"41":23412,"42":24824,"43":26031},"keys":{"1":0,"2":303,"3":1129,"4":1686,"5":2279,"6":2888,"7":3487,"8":4032,"9":4467,"10":5461,"11":5585,"12":7685,"13":8366,"14":9160,"15":9364,"16":10421,"17":10787,"18":11709,"19":11912,"20":12356,"21":12545,"22":13237,"23":13570,"24":14121,"25":15369,"26":15748,"27":15957,"28":16612,"29":17147,"30":17447,"31":17589,"32":17735,"33":18110,"34":18907,"35":19491,"36":20320,"37":20672,"38":21420,"39":21886,"40":22458,"41":23412,"42":24824,"43":26031},"chs":{"1":0,"2":1686,"3":5461,"4":9364,"5":12356,"6":13570,"7":15957,"8":17589,"9":19491,"10":21420,"11":23412,"12":24824}},"regulation":{"name":"설비기술기준","vid":"f1ry07vUQMc","parts":{"1":114,"2":708,"3":1130,"4":1400,"5":2185,"6":2318,"7":2450,"8":2875,"9":3073,"10":3273,"11":3548,"12":3775,"13":4055,"14":4513,"15":5099,"16":5250,"17":5702,"18":6468,"19":6833,"20":6915,"21":7104,"22":7365,"23":7489,"24":7787,"25":8036},"keys":{"1":114,"2":708,"3":1130,"4":1400,"5":2185,"6":2318,"7":2450,"8":2875,"9":3073,"10":3273,"11":3548,"12":3775,"13":4055,"14":4513,"15":5099,"16":5250,"17":5702,"18":6468,"19":6833,"20":6915,"21":7104,"22":7365,"23":7489,"24":7787,"25":8036},"chs":{"1":114,"2":1130,"3":4055,"4":5099,"5":6915,"6":7787}}};
+
+</script>
+<script>
+/* 유튜브 같이 보기 — 오른쪽 영상 칸
+   ① 과목·장·치트키·PART에 맞는 2027 개정판 강의로 **자동 연동**(yt-map.js의 영상 ID·시작 초)
+   ② 영상 위 `직접 입력` 토글로 원하는 유튜브 주소를 직접 붙여넣어 재생
+   - 같은 영상·같은 구간에 머무는 동안(책 1~2장 넘김)은 iframe을 다시 만들지 않는다.
+   - 장/치트키가 바뀌거나 목차에서 치트키를 직접 누를 때만 그 시작 시간으로 옮긴다. */
 (function () {
   const KEY = 'ebook2027.yt.url';
+  const MODE_KEY = 'ebook2027.yt.mode';
+  const WKEY = 'ebook2027.yt.width';
   const $ = id => document.getElementById(id);
+  const MAP = window.YTMAP || {};
+  const pad2 = n => String(n).padStart(2, '0');
+
   const get = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
+  const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+
+  /* ── 주소 해석 ── */
   function embed(text) {
     let u;
     try { u = new URL(/^https?:/i.test(text) ? text : 'https://' + text); } catch (e) { return null; }
@@ -3046,19 +3233,119 @@ body.yt-drag .ytbox iframe{pointer-events:none}
     if (t) { const sec = (+t[1] || 0) * 3600 + (+t[2] || 0) * 60 + (+t[3] || 0); if (sec) q.set('start', sec); }
     return { src: 'https://www.youtube.com/embed/' + (id || 'videoseries') + '?' + q, url: u.href };
   }
-  function play(text) {
-    const v = embed(text.trim());
-    if (!v) { toast('유튜브 영상 주소가 아니에요'); return; }
+
+  /* ── 영상 넣기 ── */
+  let shownSrc = '';                     /* 지금 iframe에 걸려 있는 주소(같으면 다시 만들지 않는다) */
+  function mount(src, url, force) {
+    if (src === shownSrc && !force) return false;
     const f = document.createElement('iframe');
-    f.src = v.src;
+    f.src = src;
     f.title = '유튜브 영상';
     f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
     f.allowFullscreen = true;
     f.referrerPolicy = 'strict-origin-when-cross-origin';
     $('ytBox').replaceChildren(f);
-    $('ytOpen').href = v.url; $('ytOpen').hidden = false;
-    try { localStorage.setItem(KEY, v.url); } catch (e) { }
+    shownSrc = src;
+    const link = $('ytOpen');
+    link.href = url; link.hidden = false;
+    return true;
   }
+  function play(text) {
+    const v = embed(String(text || '').trim());
+    if (!v) { toast('유튜브 영상 주소가 아니에요'); return; }
+    setMode('manual', true);
+    mount(v.src + (v.src.indexOf('?') < 0 ? '?' : '&') + 'autoplay=1', v.url, true);
+    save(KEY, v.url);
+    $('ytUrl').value = v.url;
+  }
+
+  /* ── 자동 연동 ── */
+  let mode = 'auto';
+  try { mode = localStorage.getItem(MODE_KEY) === 'manual' ? 'manual' : 'auto'; } catch (e) { }
+  let autoLabel = '';
+
+  function setLabel(txt, hint) {
+    const el = $('ytAuto');
+    if (!el) return;
+    el.textContent = txt;
+    el.title = hint || txt;
+    el.classList.toggle('idle', !txt || txt.indexOf('⚡') !== 0);
+  }
+
+  function state() { try { return window.ebookYtState ? window.ebookYtState() : null; } catch (e) { return null; } }
+
+  /* 지금 보는 위치 → { vid, sec, label } */
+  function target(st) {
+    if (!st || !st.subj || !MAP[st.subj]) return null;
+    const m = MAP[st.subj];
+    const pick = (obj, k) => (obj && k != null && obj[String(k)] != null ? obj[String(k)] : null);
+    let sec = null, what = '';
+    let k = pick(m.keys, st.key);
+    if (k != null) { sec = k; what = st.keyTitle ? `CheatKey ${pad2(st.key)} ${st.keyTitle}` : `CheatKey ${pad2(st.key)}`; }
+    if (sec == null) {
+      k = pick(m.parts, st.part);
+      if (k != null) { sec = k; what = st.partTitle ? `PART ${pad2(st.part)} ${st.partTitle}` : `PART ${pad2(st.part)}`; }
+    }
+    if (sec == null) {
+      k = pick(m.chs, st.ch);
+      if (k != null) { sec = k; what = st.chTitle ? `Ch ${pad2(st.ch)} ${st.chTitle}` : `Ch ${pad2(st.ch)}`; }
+    }
+    if (sec == null) {                      /* 표지·간지 — 그 과목 첫 강의부터 */
+      const all = Object.values(m.parts || {});
+      if (!all.length) return null;
+      sec = Math.min.apply(null, all);
+      what = '강의 처음';
+    }
+    return { vid: m.vid, sec, label: `${m.name} · ${what}` };
+  }
+
+  function sync(force) {
+    if (!window.ytOn) return;
+    if (mode === 'manual') return;
+    const st = state();
+    /* 책 속 기출을 푸는 동안에는 보던 강의를 그대로 둔다(문제 풀다 영상이 끊기지 않게) */
+    if (st && st.hold && !force && shownSrc) {
+      autoLabel = `${st.name} PART ${pad2(st.part || 0)} 기출${st.partTitle ? ' · ' + st.partTitle : ''}`;
+      setLabel('⚡ 자동 연동 · ' + autoLabel, '기출을 푸는 동안에는 보던 강의가 그대로 이어집니다');
+      return;
+    }
+    const t = target(st);
+    if (!t) { setLabel('⚡ 자동 연동 · 목차에서 과목·치트키를 고르면 그 강의로 이동합니다'); return; }
+    const src = `https://www.youtube.com/embed/${t.vid}?start=${t.sec}&autoplay=1`;
+    autoLabel = t.label;
+    setLabel('⚡ 자동 연동 · ' + t.label, '지금 보는 과목·치트키의 강의 구간으로 계속 자동 이동합니다');
+    if (!force && src === shownSrc) return;      /* 같은 구간이면 재생을 끊지 않는다 */
+    mount(src, `https://www.youtube.com/watch?v=${t.vid}&t=${t.sec}s`, force);
+  }
+  window.ebookYtSync = sync;
+
+  /* ── 자동 / 직접 입력 ── */
+  function paintMode() {
+    const form = $('ytForm'), b = $('ytModeBtn');
+    if (form) form.hidden = mode !== 'manual';
+    if (b) {
+      b.textContent = mode === 'manual' ? '자동 연동' : '직접 입력';
+      b.title = mode === 'manual' ? '보고 있는 과목·치트키 강의로 자동 연동' : '유튜브 주소를 직접 붙여넣어 재생';
+      b.setAttribute('aria-pressed', mode === 'manual' ? 'true' : 'false');
+      b.classList.toggle('on', mode === 'manual');
+    }
+    if (mode === 'auto') setLabel(autoLabel ? '⚡ 자동 연동 · ' + autoLabel : '⚡ 자동 연동');
+    else setLabel('✎ 직접 입력 · 주소를 붙여넣고 재생을 누르세요');
+  }
+  function setMode(m, quiet) {
+    mode = m === 'manual' ? 'manual' : 'auto';
+    save(MODE_KEY, mode);
+    paintMode();
+    if (mode === 'auto') {
+      shownSrc = '';                       /* 자동으로 되돌릴 때는 그 구간부터 다시 */
+      if (!quiet) sync(true);
+    } else if (!quiet) {
+      const inp = $('ytUrl');
+      if (inp) { inp.value = get(); inp.focus(); inp.select(); }
+    }
+  }
+
+  /* ── 칸 열기 / 닫기 ── */
   function toggle() {
     window.ytOn = !window.ytOn;
     $('ytPane').hidden = !window.ytOn;
@@ -3066,22 +3353,31 @@ body.yt-drag .ytbox iframe{pointer-events:none}
     document.body.classList.toggle('yt-on', window.ytOn);
     $('ytBtn').classList.toggle('on', window.ytOn);
     $('ytBtn').setAttribute('aria-pressed', String(window.ytOn));
-    if (window.ytOn) { $('ytWarn').hidden = location.protocol !== 'file:'; $('ytUrl').value = get(); }
-    else { $('ytBox').textContent = '영상 주소를 넣고 재생을 눌러 주세요'; $('ytOpen').hidden = true; }  /* 닫으면 소리도 끈다 */
+    if (window.ytOn) {
+      $('ytWarn').hidden = location.protocol !== 'file:';
+      $('ytUrl').value = get();
+      paintMode();
+      sync(true);
+    } else {
+      /* 닫으면 소리도 끈다 */
+      shownSrc = '';
+      $('ytBox').textContent = mode === 'manual' ? '주소를 붙여넣고 재생을 눌러 주세요' : '과목·치트키를 고르면 그 강의가 열립니다';
+      $('ytOpen').hidden = true;
+    }
     /* 영상 칸이 차지한 폭만큼 교재가 좁아졌으니 지금 폭에 맞는 쪽 수(1·2·3)로 맞춘다 */
     if (window.ebookSpreadSync) window.ebookSpreadSync(true);
     render();
   }
   $('ytBtn').onclick = toggle;
-  /* 경계선 끌기: 영상 칸 25~60% */
-  const WKEY = 'ebook2027.yt.width';
+
+  /* ── 경계선 끌기: 영상 칸 25~60% ── */
   const grip = $('ytGrip');
   let pct = 40;
   function setW(v) { pct = Math.min(60, Math.max(25, v)); document.documentElement.style.setProperty('--ytw', pct + 'vw'); }
   function done() {
     if (!grip.classList.contains('drag')) return;
     grip.classList.remove('drag'); document.body.classList.remove('yt-drag');
-    try { localStorage.setItem(WKEY, pct); } catch (e) { }
+    save(WKEY, pct);
     window.dispatchEvent(new Event('resize'));           /* 교재를 새 폭에 맞춰 다시 그린다 */
   }
   try { setW(parseFloat(localStorage.getItem(WKEY)) || 40); } catch (e) { setW(40); }
@@ -3089,8 +3385,12 @@ body.yt-drag .ytbox iframe{pointer-events:none}
   grip.onpointermove = e => { if (grip.classList.contains('drag')) setW((window.innerWidth - e.clientX) / window.innerWidth * 100); };
   grip.onpointerup = grip.onpointercancel = done;
   grip.ondblclick = () => { grip.classList.add('drag'); setW(40); done(); };
+
   $('ytForm').onsubmit = e => { e.preventDefault(); play($('ytUrl').value); };
+  $('ytModeBtn').onclick = () => setMode(mode === 'auto' ? 'manual' : 'auto');
+  paintMode();
 })();
+
 </script>
 </body>
 </html>

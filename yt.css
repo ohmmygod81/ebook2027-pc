@@ -8,8 +8,24 @@ body.yt-on #stage{margin-right:var(--ytw,40vw)}
 body.yt-drag{user-select:none;cursor:col-resize}
 body.yt-drag .ytbox iframe{pointer-events:none}
 
-/* 위쪽 고정: 주소 입력폼 + 영상 + '유튜브에서 열기' (flex-shrink:0 — 줄어들지 않는다) */
+/* 위쪽 고정: 자동 연동 줄 + (직접 입력일 때) 주소폼 + 영상 + '유튜브에서 열기' */
 .yt-top{flex:0 0 auto;display:flex;flex-direction:column;gap:10px;padding:12px 12px 11px;min-height:0}
+.yt-bar{display:flex;align-items:center;gap:8px;min-width:0}
+.yt-auto{
+  flex:1 1 auto;min-width:0;font-size:11.5px;font-weight:800;letter-spacing:-.02em;color:var(--coral2);
+  background:var(--pink2);border:1px solid var(--pink);border-radius:8px;padding:4px 9px;line-height:1.45;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.yt-auto.idle{color:var(--mut);background:var(--line2);border-color:var(--line);font-weight:700}
+:root.dark .yt-auto{background:#2A2221;border-color:#4A3A38;color:#F0A9A2}
+:root.dark .yt-auto.idle{background:#241F1E;border-color:#3A3230;color:var(--mut)}
+.yt-mode{
+  flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--ink2);
+  border-radius:8px;padding:4px 10px;font-size:11.5px;font-weight:800;line-height:1.5;cursor:pointer;white-space:nowrap
+}
+.yt-mode:hover{background:var(--pink2);border-color:var(--pink)}
+.yt-mode.on{background:var(--ink);border-color:var(--ink);color:var(--card)}
+:root.dark .yt-mode.on{background:var(--coral);border-color:var(--coral);color:#fff}
 .ytpane form{display:flex;gap:6px}
 .ytpane input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px}
 .ytpane .btn{flex:0 0 auto}

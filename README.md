@@ -2,7 +2,7 @@
 
 2027 전기기사 필기 치트키 **전용 PC용 전자책** — 1·2·3쪽 펼침 + 회독 기출 + 과년도 기출 2,200문제.
 
-- 주소: https://ohmmygod81.github.io/ebook2027-pc/  (저장소 `ohmmygod81/ebook2027-pc`) · 버전 `20261213p`
+- 주소: https://ohmmygod81.github.io/ebook2027-pc/  (저장소 `ohmmygod81/ebook2027-pc`) · 버전 `20261213r`
 - 아이폰·아이패드판(`ebook2027`, `ebook2027-iphone`)과 같은 기출 743문제·회독(O·△·✕)·오답노트·
   동기화(`choi_ebook`)를 그대로 쓰고, 이론은 PC 큰 화면에 맞춰 **1쪽 / 2쪽 / 3쪽 펼침**을 고를 수 있다.
 
@@ -80,6 +80,7 @@
 | `data.js` | 기출 743문제·CheatKey 데이터 (앱과 동일) |
 | `pdf.min.js` `pdf.worker.min.js` | PDF.js 3.11.174 |
 | `yt.css` `yt.js` | 유튜브 같이 보기(오른쪽 영상 칸)의 모양·동작 |
+| `yt-map.js` | 6과목 유튜브 영상 ID + PART·CheatKey·장별 시작 초(자동 연동용 표) |
 | `icon-192.png` `icon-512.png` `apple-touch-icon.png` | 책 아이콘(파비콘) |
 
 > 이전 `serch` 시절의 `book.part1`·`book.part2`(암호화 PDF)·404 위장용 `favicon.*`는 모두 삭제했다.
@@ -137,3 +138,31 @@
 - 바뀐 파일: `index.html`(영상 칸 구조 — `.yt-top` · `.ytsep` · `.yttoc`), `yt.css`(영상 위 고정 / 목차 아래 스크롤 / 낮은 화면 규칙),
   `app.js`(`prefSpread` · `spreadFor` · `syncSpread` · `syncYtToc` · `paintSpreadSeg`), `yt.js`(칸을 열고 닫은 뒤 쪽 수 재계산).
   백업: `work/_bak_yt20261213p/`.
+
+## 2026-12-13 밤 수정 — 책 흐름 속 기출 + 유튜브 자동 연동 (`20261213r`, 배포 완료)
+
+### 1) 종이책 흐름: 이론 → 그 PART 기출이 책 안에서 이어짐
+- 이론 화면에서 **그 PART의 마지막 쪽(`part.end`, 기출이 있는 PART만)** 을 보다가 `다음(›)` 버튼이나 `→` 키를 누르면,
+  다음 PDF 장으로 넘어가지 않고 **책 스테이지(`#stage`) 안에 그 PART 기출문제 카드가 페이지처럼 열린다**(`readq` 화면).
+  상단에 `회로이론 PART 01 · 직류회로 기출 (6문제)` / 오른쪽 목차에 지금 PART가 그대로 표시된다.
+- 카드는 기존 기출과 같은 것 — **보기 선택 즉시 채점·정답 표시·풀이/접근법 펼치기·별표·`○·△·✕` 회독(1~5싸이클)·
+  싸이클·필터 칩·Firebase 동기화(`choi_ebook`)** 가 그대로 동작하고, 1440px 2열 / 좁은 폭 1열로 배치된다.
+- 책 속 기출에서 **`이전(‹)`** → 방금 보던 이론 펼침으로, **`다음(›)`** → `part.end + 1`(다음 PART 이론 첫 쪽)로 이어진다.
+  마지막 PART(전기설비 25)의 360쪽에서는 `다음`이 비활성.
+- 기출이 없는 PART(`count 0`, 예: 전기자기학 PART 01)는 그냥 다음 장으로 넘어간다. 기존 상단 `이 PART 기출 N →` 버튼과
+  목차 클릭은 예전처럼 기출 화면(`quiz`)으로 열린다(호환 유지). 보던 자리는 `choi_ebook_pos`의 `view: quiz`로 저장된다.
+
+### 2) 6과목·장·치트키별 유튜브 자동 연동 (`직접 입력` 전환 지원)
+- 2027 개정판 6과목 강의 영상 ID와 **PART·CheatKey·장별 시작 초**를 `yt-map.js` 한 파일로 정리했다
+  (회로이론 `kfSxCJ3ggZM` · 제어공학 `jTbuOHX0mrM` · 전기자기학 `peD9nyZQTQI` · 전기기기 `jOGmsmDVpxA` ·
+  전력공학 `TvFldFyXXuo` · 설비기술기준 `f1ry07vUQMc`). 원본 `data.js`(743문제)·`cbt-data.js`(2,200문제)는 손대지 않았다.
+- 영상 칸 위에 **`⚡ 자동 연동 · 회로이론 · CheatKey 03 저항의 직·병렬`** 처럼 지금 위치가 뜨고,
+  `youtube.com/embed/{vid}?start={초}`로 그 구간이 열린다. 영상 칸을 열 때, 목차에서 과목·치트키를 누를 때,
+  책을 넘겨 **장/치트키가 바뀔 때**만 시작 시간으로 옮긴다. **같은 치트키 안에서 1~2장 넘길 때는 iframe을 다시 만들지 않아**
+  재생이 끊기지 않는다(목차에서 같은 치트키를 다시 누르면 그 구간으로 되감는다).
+- 책 속 기출(`readq`)을 푸는 동안에는 **보던 강의를 그대로 이어 간다**(문제 풀다 영상이 끊기지 않게).
+- 오른쪽 끝 **`직접 입력`** 토글 → 주소창이 열리고, 붙여넣은 유튜브 주소(`watch?v=`·`youtu.be`·`shorts`·`live`·`t=`)로 재생한다.
+  `자동 연동`으로 되돌리면 지금 보는 과목·치트키 구간으로 다시 맞춘다. 선택은 `ebook2027.yt.mode`에 기억한다.
+- 파일: `yt-map.js`(신규 표) · `yt.js`(자동 연동·모드 전환) · `yt.css`(상단 바) · `index.html`(영상 칸 구조) ·
+  `app.js`(`readq` 화면·`goPages`·`partEndAtView`·`openReadQuiz`·`window.ebookYtState`).
+  자동 연동 표 생성기: `work/_ytmap_build/gen_ytmap.py`. 백업: `work/_bak_yt20261213r/`.
