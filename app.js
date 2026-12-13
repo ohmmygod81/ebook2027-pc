@@ -521,6 +521,17 @@ async function handleFile(file) {
   }
 }
 
+/* Google Drive에 올려 둔 교재 PDF — 등록 전에도 바로 열어서 내려받을 수 있게 한다 */
+const DRIVE_PDF_URL = 'https://drive.google.com/file/d/1BRb_8JqAX9-eKKRl1_i4zT16B_W3flpR/view?usp=drive_link';
+
+/* ‘Google Drive에서 PDF 열기’ 링크 (새 탭) */
+function driveOpenHtml() {
+  return `<a class="drvlink" href="${DRIVE_PDF_URL}" target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M7.9 10.2 12 14.3l4.1-4.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 17.6v1.2A1.2 1.2 0 0 0 6.2 20h11.6a1.2 1.2 0 0 0 1.2-1.2v-1.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Google Drive에서 PDF 열기</span>
+    </a>`;
+}
+
 /* PDF가 아직 없을 때 서재·이론 화면에 보여 주는 등록 안내 */
 function pdfMissingCard(compact) {
   return `<div class="pdfmissing${compact ? ' compact' : ''}">
@@ -533,7 +544,11 @@ function pdfMissingCard(compact) {
       <li>등록은 한 번이면 되고, 설정에서 다른 파일로 다시 고를 수 있어요.</li>
       <li>브라우저 데이터를 지우면 다시 등록해야 합니다.</li>
     </ul>
-    <button class="btn primary" data-pdf-pick>PDF 파일 고르기</button>
+    <div class="pm-drv">
+      ${driveOpenHtml()}
+      <p class="drvnote">Google Drive에서 PDF를 내려받은 뒤 아래 <b>PDF 파일 고르기</b>로 파일을 선택해 등록하세요.</p>
+      <button class="btn primary" data-pdf-pick>PDF 파일 고르기</button>
+    </div>
   </div>`;
 }
 
@@ -1025,10 +1040,59 @@ function viewSet() {
       <button class="btn" id="backBtn">← 돌아가기</button>
       <button class="btn primary" data-pdf-pick>${BOOK.doc ? 'PDF 다시 고르기' : 'PDF 파일 등록'}</button>
     </div>
+    <div class="set-drv">
+      ${driveOpenHtml()}
+      <p class="drvnote">Google Drive에서 PDF를 내려받은 뒤 위 <b>${BOOK.doc ? 'PDF 다시 고르기' : 'PDF 파일 등록'}</b>으로 그 파일을 선택해 주세요.</p>
+    </div>
     <p class="lib-sub" style="font-size:12.5px;margin-top:16px;line-height:1.7">
       회독 기록은 계정(choi_ebook)으로 아이폰·아이패드와 동기화되고, <b>PDF 파일은 이 PC 브라우저(IndexedDB)에만 저장</b>됩니다.<br>
       공개 저장소에는 PDF를 올리지 않으므로, 다른 PC에서 열려면 그 PC에서 한 번만 다시 골라 주세요.</p>
   </div>`;
+}
+
+/* ─────────────────────── 전체화면 ───────────────────────
+   상단 바 오른쪽 ⛶ 버튼 · F 키. 사파리(webkit)·구형 Edge(ms) 접두어까지 같이 본다. */
+function fsElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
+}
+function fsApi() {
+  const d = document.documentElement;
+  return {
+    request: d.requestFullscreen || d.webkitRequestFullscreen || d.msRequestFullscreen || null,
+    exit: document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen || null
+  };
+}
+function fsSync() {
+  const on = !!fsElement();
+  const b = $('#fsBtn');
+  if (!b) return;
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  const label = on ? '전체화면 종료' : '전체화면';
+  b.title = label;
+  b.setAttribute('aria-label', label);
+  document.documentElement.classList.toggle('is-fs', on);
+}
+function fsRepaint() {
+  /* 전체화면으로 창 크기가 바뀌면 지금 보는 쪽을 새 크기에 다시 맞춰 그린다 */
+  setTimeout(() => { if (S.view === 'read' && BOOK.doc) paintSpread(); }, 160);
+}
+async function fsToggle() {
+  const api = fsApi();
+  try {
+    if (fsElement()) {
+      if (api.exit) await api.exit.call(document);
+      return;
+    }
+    if (!api.request) { toast('이 브라우저는 전체화면을 지원하지 않아요'); return; }
+    const r = api.request.call(document.documentElement, { navigationUI: 'hide' });
+    if (r && typeof r.then === 'function') await r;
+  } catch (e) {
+    console.warn('fullscreen fail', e);
+    toast('전체화면으로 바꾸지 못했어요 · 창 전체화면(F11)을 써 주세요');
+  }
+  fsSync();
+  fsRepaint();
 }
 
 /* ─────────────────────── 이벤트 ─────────────────────── */
@@ -1354,6 +1418,8 @@ async function boot() {
   $('#wrongBtn').onclick = openWrong;
   $('#setBtnTop').onclick = openSet;
   $('#printBtn').onclick = printCurrent;
+  const fsb = $('#fsBtn');
+  if (fsb) { fsb.onclick = fsToggle; fsSync(); }
   $('#barQuiz').onclick = () => {
     const d = $('#barQuiz').dataset.quiz;
     if (!d) return;
@@ -1379,8 +1445,9 @@ async function boot() {
 
   document.addEventListener('keydown', e => {
     const tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
     if (e.key === 'Escape') { closeDrawer(); closeZoom(); return; }
+    if (e.key === 'f' || e.key === 'F') { e.preventDefault(); fsToggle(); return; }
     if (e.key === 'm' || e.key === 'M') { e.preventDefault(); if ($('#drawer').hidden) openDrawer(); else closeDrawer(); return; }
     if (S.view === 'read' && BOOK.doc) {
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goPages(1); }
@@ -1398,6 +1465,11 @@ async function boot() {
     clearTimeout(rz);
     rz = setTimeout(() => { if (S.view === 'read' && BOOK.doc) paintSpread(); }, 140);
   });
+
+  /* 전체화면 상태가 바뀌면(버튼·F키·Esc·브라우저 메뉴 어떤 경로든) 버튼 표시를 맞춘다 */
+  ['fullscreenchange', 'webkitfullscreenchange', 'msfullscreenchange'].forEach(ev =>
+    document.addEventListener(ev, () => { fsSync(); fsRepaint(); }));
+  fsSync();
 
   /* 스크롤한 자리(문제 카드)를 서버 위치에 반영 */
   window.addEventListener('scroll', () => {

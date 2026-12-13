@@ -41,6 +41,10 @@ img{max-width:100%}
 .icon-btn svg{width:19px;height:19px}
 .icon-btn:hover{background:var(--line2)}
 .icon-btn.on{color:var(--coral);background:var(--pink2)}
+/* 전체화면 버튼: 전체화면일 때 접는 아이콘으로 바뀐다 */
+.icon-btn .i-close{display:none}
+.icon-btn.on .i-open{display:none}
+.icon-btn.on .i-close{display:block}
 .bar-title{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;flex:1 1 auto;padding:0 6px}
 .bar-title h1{margin:0;font-size:15px;line-height:1.2;font-weight:800;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .barpg{
@@ -137,6 +141,21 @@ img{max-width:100%}
 .pm-body{margin:0 0 12px;font-size:13.5px;line-height:1.75;color:var(--ink2)}
 .pm-list{margin:0 0 16px;padding-left:18px;font-size:12.5px;line-height:1.8;color:var(--mut)}
 .pm-list b{color:var(--ink2)}
+
+/* Google Drive에서 PDF 열기 */
+.pm-drv{margin-top:2px}
+.drvlink{
+  display:inline-flex;align-items:center;gap:8px;min-height:var(--tap);max-width:100%;
+  border:1px solid var(--line);background:var(--card);border-radius:12px;
+  padding:10px 15px;font-size:14px;font-weight:800;color:var(--ink);text-decoration:none;line-height:1.2
+}
+.drvlink svg{width:18px;height:18px;flex:0 0 auto;color:var(--coral2)}
+.drvlink:hover{background:var(--pink2);border-color:var(--pink)}
+.drvlink:active{transform:translateY(1px)}
+.drvnote{margin:9px 0 14px;font-size:12.5px;line-height:1.65;color:var(--mut)}
+.drvnote b{color:var(--ink2)}
+.set-drv{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.set-drv .drvnote{margin-top:9px;margin-bottom:0}
 .pdfstage{height:100%;display:grid;place-items:center;padding:28px 24px;overflow:auto}
 
 /* ── 이론 보기(1·2·3쪽 펼침) ── */
@@ -476,6 +495,13 @@ img{max-width:100%}
 @media (max-width:1000px){
   .chs{grid-template-columns:1fr}
 }
+
+/* ── 전체화면: 바·책·목차 패널이 화면 끝까지 깨지지 않게 ── */
+html:fullscreen,html:-webkit-full-screen,html:-moz-full-screen{background:var(--paper);height:100%}
+html:fullscreen body,html:-webkit-full-screen body{height:100%}
+:fullscreen .bar,:-webkit-full-screen .bar{-webkit-backdrop-filter:none;backdrop-filter:none}
+:fullscreen #stage.view-read,:-webkit-full-screen #stage.view-read{height:calc(100vh - var(--hdr))}
+:fullscreen .toast,:-webkit-full-screen .toast{bottom:20px}
 
 /* ── 인쇄: 지금 보는 이론 쪽만 용지에 맞춰 ── */
 .printsheet{display:none}
