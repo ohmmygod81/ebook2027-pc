@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>전기기사 치트키 2027 · PC</title>
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=20261213o">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=20261213p">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=20261213o">
-<link rel="stylesheet" href="cbt.css?v=20261213o">
+<link rel="stylesheet" href="app.css?v=20261213p">
+<link rel="stylesheet" href="cbt.css?v=20261213p">
 </head>
 <body>
 
@@ -82,18 +82,22 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="pdf.min.js"></script>
-<script src="data.js?v=20261213o"></script>
-<script src="cbt-data.js?v=20261213o"></script>
-<script src="cbt.js?v=20261213o"></script>
-<script src="app.js?v=20261213o"></script>
-<link rel="stylesheet" href="yt.css?v=20261213o">
+<script src="data.js?v=20261213p"></script>
+<script src="cbt-data.js?v=20261213p"></script>
+<script src="cbt.js?v=20261213p"></script>
+<script src="app.js?v=20261213p"></script>
+<link rel="stylesheet" href="yt.css?v=20261213p">
 <div class="ytgrip" id="ytGrip" title="끌어서 영상 크기 조절 · 더블클릭하면 기본 크기" hidden></div>
 <aside class="ytpane" id="ytPane" aria-label="유튜브" hidden>
-  <form id="ytForm"><input id="ytUrl" type="text" placeholder="유튜브 주소 붙여넣기" autocomplete="off"><button class="btn sm" type="submit">재생</button></form>
-  <div class="ytbox" id="ytBox">영상 주소를 넣고 재생을 눌러 주세요</div>
-  <a id="ytOpen" target="_blank" rel="noopener noreferrer" hidden>안 나오면 유튜브에서 열기 ↗</a>
-  <p id="ytWarn" hidden>지금은 파일을 직접 연 상태라 유튜브가 재생을 막을 수 있어요(오류 153). 인터넷 주소(GitHub Pages)로 열면 됩니다.</p>
+  <div class="yt-top" id="ytTop">
+    <form id="ytForm"><input id="ytUrl" type="text" placeholder="유튜브 주소 붙여넣기" autocomplete="off"><button class="btn sm" type="submit">재생</button></form>
+    <div class="ytbox" id="ytBox">영상 주소를 넣고 재생을 눌러 주세요</div>
+    <a id="ytOpen" target="_blank" rel="noopener noreferrer" hidden>안 나오면 유튜브에서 열기 ↗</a>
+    <p id="ytWarn" hidden>지금은 파일을 직접 연 상태라 유튜브가 재생을 막을 수 있어요(오류 153). 인터넷 주소(GitHub Pages)로 열면 됩니다.</p>
+  </div>
+  <div class="ytsep" id="ytSep" hidden></div>
+  <div class="yttoc" id="ytToc" hidden></div>
 </aside>
-<script src="yt.js?v=20261213o"></script>
+<script src="yt.js?v=20261213p"></script>
 </body>
 </html>

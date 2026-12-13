@@ -167,6 +167,8 @@ img{max-width:100%}
 .seg button{border:0;background:transparent;padding:6px 11px;font-size:12.5px;font-weight:800;color:var(--ink2);cursor:pointer}
 .seg button.on{background:var(--ink);color:var(--card)}
 :root.dark .seg button.on{background:var(--coral);color:#fff}
+/* 폭이 좁아 지금 보이는 쪽 수가 고른 쪽 수와 다를 때 — 지금 쪽 수에 분홍 테두리로 '자동'임을 보인다 */
+#spreadSeg.auto{border-color:var(--coral);box-shadow:0 0 0 1px var(--coral) inset}
 .pzgrp{display:inline-flex;align-items:center;gap:1px;flex:0 0 auto;background:var(--line2);border:1px solid var(--line);border-radius:10px;padding:1px}
 .pzgrp button{border:0;background:transparent;color:var(--ink2);height:30px;min-width:30px;padding:0 5px;border-radius:8px;font-size:16px;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center}
 .pzgrp button:hover{background:var(--card)}

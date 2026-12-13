@@ -4,7 +4,7 @@
    - 이론: 가로 2쪽 펼침(1쪽 보기 전환) · 인쇄 · 기출 743문제 회독 · 오답노트 · Firebase 동기화 */
 'use strict';
 
-const V = '20261213h';
+const V = '20261213p';
 const SYURL = 'https://hoho-a270e-default-rtdb.firebaseio.com/ebook2027_sync_v1/choi_ebook.json';
 /* 마지막 학습 위치 전용 칸 — 아이폰·아이패드·PC가 같은 칸을 함께 쓴다.
    책 내용·비밀번호는 절대 저장하지 않고 { view, page, unitId, qid, cyc, updatedAt }만 둔다 */
@@ -74,8 +74,53 @@ const TOC_SUBJ = DATA.subjects.map(s => {
 let tocPick = null;       /* 직접 고른 과목(단일 아코디언). null이면 지금 보는 과목을 따라간다 */
 let tocPanelOpen = true;  /* 오른쪽 목차 접기(×) */
 let tocHereId = '';       /* 직전에 가운데로 맞춘 치트키 */
+let ytTocOpen = true;     /* 유튜브 칸 아래 목차 접기(×) — 유튜브를 꺼도 이 선택은 따로 기억한다 */
 
 function tocPanelFits() { return window.innerWidth > 1240; }
+
+/* ─────────────────── 폭에 맞춰 자동 1쪽 / 2쪽 / 3쪽 ───────────────────
+   유튜브 영상 칸을 넓히거나 창을 줄이면 교재 폭(#stage)이 좁아져 2·3쪽은 글씨가 너무 작아진다.
+   - 2쪽 보기: #stage 760px 미만이면 1쪽으로 내린다.
+   - 3쪽 보기: 1120px 미만이면 2쪽, 760px 미만이면 1쪽으로 한 단계씩 내린다.
+   사용자가 직접 고른 쪽 수(prefSpread)는 그대로 기억해 두었다가, 폭이 다시 넓어지면 되살린다.
+   (사용자가 '1쪽'을 직접 고르면 그 선택을 그대로 존중한다.) */
+const SP_MIN2 = 760, SP_MIN3 = 1120;
+let prefSpread = 2;       /* 사용자가 고른 쪽 수 1 | 2 | 3 */
+function stageWidth() {
+  const st = document.getElementById('stage');
+  if (st && st.clientWidth) return Math.round(st.clientWidth);
+  return Math.round(document.documentElement.clientWidth || window.innerWidth || 0);
+}
+function spreadFor(pref, w) {
+  if (pref <= 1) return 1;
+  if (pref === 3) return w >= SP_MIN3 ? 3 : (w >= SP_MIN2 ? 2 : 1);
+  return w >= SP_MIN2 ? 2 : 1;
+}
+function paintSpreadSeg() {
+  const seg = document.getElementById('spreadSeg');
+  if (seg) {
+    $$('#spreadSeg button').forEach(b => b.classList.toggle('on', parseInt(b.dataset.sp, 10) === S.spread));
+    const auto = prefSpread !== S.spread;
+    seg.classList.toggle('auto', auto);
+    seg.title = auto ? `폭이 좁아 지금은 ${S.spread}쪽으로 보는 중 · 넓히면 ${prefSpread}쪽으로 돌아갑니다` : '';
+  }
+  /* 설정 화면의 '기본 쪽 보기'는 사용자가 고른 쪽 수를 보여 준다 */
+  $$('#spSeg button').forEach(b => b.classList.toggle('on', parseInt(b.dataset.sp, 10) === prefSpread));
+}
+/* 지금 폭에 맞는 쪽 수로 맞춘다(바뀌면 true). notify=true면 토스트로 알린다 */
+function syncSpread(notify) {
+  const eff = spreadFor(prefSpread, stageWidth());
+  if (eff === S.spread) { paintSpreadSeg(); return false; }
+  const from = S.spread;
+  S.spread = eff;
+  paintSpreadSeg();
+  if (notify) {
+    if (eff < from) toast(`교재 폭이 좁아 ${eff}쪽으로 자동 전환했어요`);
+    else toast(`폭이 넓어져 ${eff}쪽으로 돌아왔어요`);
+  }
+  return true;
+}
+window.ebookSpreadSync = syncSpread;   /* yt.js가 영상 칸을 열고 닫은 뒤 부른다 */
 function tocSubjOfPage(n) {
   const info = PART_OF_PAGE[n];
   if (info) return info.subj;
@@ -174,6 +219,20 @@ function scrollTocHere() {
   if (hb < keep + 8) st = hb - 8;
   else if (he > keep + ch - 8) st = he - ch + 8;
   body.scrollTop = Math.max(0, st);
+}
+
+/* 영상 칸 아래 목차 — 유튜브가 켜져 있으면 오른쪽 고정 목차 대신 영상 밑에 같은 목차를 그린다 */
+function syncYtToc() {
+  const host = $('#ytToc'), sep = $('#ytSep');
+  if (!host || !sep) return;
+  const show = S.view === 'read' && !!window.ytOn && ytTocOpen;
+  if (!show) {
+    if (host.firstChild) host.replaceChildren();
+    host.hidden = true; sep.hidden = true;
+    return;
+  }
+  host.innerHTML = viewRtoc();          /* #ytToc 안에 <aside class="rtoc-panel">를 그대로 넣는다 */
+  host.hidden = false; sep.hidden = false;
 }
 
 DATA.subjects.forEach(s => {
@@ -296,9 +355,9 @@ function posSnapshot() {
   if (S.view === 'cbt' || S.view === 'ex') {
     const x = window.CBT ? CBT.snapshot() : null;
     if (!x) return null;
-    return { view: S.view, page: S.page, unitId: '', ex: x.ex, qid: S.lastQid || '', cyc: S.cycle, spreadMode: S.spread, updatedAt: Date.now() };
+    return { view: S.view, page: S.page, unitId: '', ex: x.ex, qid: S.lastQid || '', cyc: S.cycle, spreadMode: prefSpread, updatedAt: Date.now() };
   }
-  const o = { view: S.view, page: S.page, unitId: '', qid: S.lastQid || '', cyc: S.cycle, spreadMode: S.spread, updatedAt: Date.now() };
+  const o = { view: S.view, page: S.page, unitId: '', qid: S.lastQid || '', cyc: S.cycle, spreadMode: prefSpread, updatedAt: Date.now() };
   if (S.view === 'quiz') { o.unitId = S.part || ''; const p = PART[S.part]; if (p) o.page = p.start; }
   return o;
 }
@@ -376,7 +435,7 @@ async function resumePosition() {
     if (!BOOK.doc) { posSig = posSignature(posSnapshot()); return; }   /* PDF 등록 전이면 서재에 머문다 */
     const p = clamp(parseInt(o.page, 10) || 1, 1, BOOK.pages);
     const sp = parseInt(o.spreadMode, 10);
-    if (sp >= 1 && sp <= 3) S.spread = sp;
+    if (sp >= 1 && sp <= 3) { prefSpread = sp; S.spread = sp; }   /* 고른 쪽 수를 복원하고, 폭에 안 맞으면 render가 다시 내린다 */
     S.page = p; S.view = 'read';
     posHoldUntil = Date.now() + 3000;
     render();
@@ -700,6 +759,7 @@ function goHome() { navTick++; closeDrawer(); S.view = 'lib'; render(); schedule
 function render() {
   document.documentElement.classList.toggle('dark', S.theme === 'dark');
   document.documentElement.style.setProperty('--qfs', S.fontScale);
+  syncSpread(false);            /* 폭이 좁으면 그리기 전에 1쪽(3쪽→2쪽)으로 내린다 */
   const stage = $('#stage');
   stage.className = 'view-' + S.view;
   if (S.view === 'lib') stage.innerHTML = viewLib();
@@ -720,7 +780,7 @@ function render() {
 function afterRender() {
   const bar = $('#barTitle'), bp = $('#barPg');
   const hb = $('#homeBtn'); if (hb) hb.classList.toggle('on', S.view === 'lib');
-  const tb2 = $('#tocBtn'); if (tb2) tb2.classList.toggle('on', S.view === 'read' && tocPanelOpen && !window.ytOn);
+  const tb2 = $('#tocBtn'); if (tb2) tb2.classList.toggle('on', S.view === 'read' && (window.ytOn ? ytTocOpen : tocPanelOpen));
   const sb = $('#setBtnTop'); if (sb) sb.classList.toggle('on', S.view === 'set');
   const wb = $('#wrongBtn'); if (wb) wb.classList.toggle('on', S.view === 'wrong');
   const rt = $('#readTools'); if (rt) rt.hidden = S.view !== 'read';
@@ -742,7 +802,7 @@ function afterRender() {
         bq.innerHTML = `이 PART 기출 <b>${part.questions.length}</b> →`;
       } else { bq.hidden = true; bq.dataset.quiz = ''; }
     }
-    $$('#spreadSeg button').forEach(b => b.classList.toggle('on', parseInt(b.dataset.sp, 10) === S.spread));
+    paintSpreadSeg();
     const pv = $('#pzVal'); if (pv) pv.textContent = Math.round(S.zoom * 100) + '%';
     const pf = $('#pzFit'); if (pf) pf.disabled = Math.abs(S.zoom - 1) < 0.001;
     const sp = $('#sidePrev'), sn = $('#sideNext');
@@ -760,6 +820,7 @@ function afterRender() {
   else if (S.view === 'ex') { bar.textContent = CBT.examTitle(); if (bp) bp.hidden = true; }
   else if (S.view === 'set') { bar.textContent = '설정'; if (bp) bp.hidden = true; }
   else { bar.textContent = '전기기사 필기 치트키'; if (bp) bp.hidden = true; }
+  syncYtToc();                       /* 유튜브 칸이 열려 있으면 영상 밑에 목차를 그린다 */
   bindCommon();
   if (S.view === 'read') requestAnimationFrame(scrollTocHere);
   if (window.CBT) CBT.after();          /* 과년도 회차 풀이는 그릴 때 목록을 채운다 */
@@ -1033,9 +1094,9 @@ function viewSet() {
       </span></div>
     <div class="set-row"><b>기본 쪽 보기</b>
       <span class="seg" id="spSeg">
-        <button data-sp="1" class="${S.spread === 1 ? 'on' : ''}">1쪽</button>
-        <button data-sp="2" class="${S.spread === 2 ? 'on' : ''}">2쪽 펼침</button>
-        <button data-sp="3" class="${S.spread === 3 ? 'on' : ''}">3쪽 펼침</button>
+        <button data-sp="1" class="${prefSpread === 1 ? 'on' : ''}">1쪽</button>
+        <button data-sp="2" class="${prefSpread === 2 ? 'on' : ''}">2쪽 펼침</button>
+        <button data-sp="3" class="${prefSpread === 3 ? 'on' : ''}">3쪽 펼침</button>
       </span></div>
     <div class="set-row"><b>회독 동기화</b><span class="subj-pct" id="setSync">${escapeHtml(syncLabel)}</span></div>
     <div class="set-row"><b>이론 PDF</b><span class="subj-pct" id="setPdf">${BOOK.doc ? `${BOOK.pages}쪽 · 이 PC에 저장됨` : '등록 안 됨'}</span></div>
@@ -1078,7 +1139,10 @@ function fsSync() {
 }
 function fsRepaint() {
   /* 전체화면으로 창 크기가 바뀌면 지금 보는 쪽을 새 크기에 다시 맞춰 그린다 */
-  setTimeout(() => { if (S.view === 'read' && BOOK.doc) paintSpread(); }, 160);
+  setTimeout(() => {
+    if (S.view !== 'read' || !BOOK.doc) return;
+    if (syncSpread(false)) render(); else paintSpread();
+  }, 160);
 }
 async function fsToggle() {
   const api = fsApi();
@@ -1123,6 +1187,12 @@ function bindCommon() {
   });
   $$('#rtocBody [data-toc-page]').forEach(b => b.onclick = () => openPage(parseInt(b.dataset.tocPage, 10)));
   on('#rtocClose', () => {
+    if (window.ytOn) {                      /* 영상 밑 목차는 영상 칸만 접고, 교재 쪽 목차 상태는 그대로 둔다 */
+      ytTocOpen = false;
+      render();
+      toast('영상 아래 목차를 접었어요 · 위 목차 버튼으로 다시 열 수 있어요');
+      return;
+    }
     tocPanelOpen = false;
     render();
     toast('오른쪽 목차를 접었어요 · 위 목차 버튼으로 다시 열 수 있어요');
@@ -1281,9 +1351,12 @@ function setZoom(z) {
   paintSpread();
 }
 function setSpread(n) {
-  S.spread = n === 3 ? 3 : (n === 1 ? 1 : 2);
+  prefSpread = n === 3 ? 3 : (n === 1 ? 1 : 2);   /* 사용자가 고른 쪽 수를 기억한다 */
   navTick++;
-  $$('#spreadSeg button').forEach(b => b.classList.toggle('on', parseInt(b.dataset.sp, 10) === S.spread));
+  const eff = spreadFor(prefSpread, stageWidth());
+  S.spread = eff;
+  paintSpreadSeg();
+  if (eff !== prefSpread) toast(`교재 폭이 좁아 지금은 ${eff}쪽으로 보여요 · 창을 넓히거나 영상 칸을 줄이면 ${prefSpread}쪽으로 돌아갑니다`);
   if (S.view === 'read') { S.page = clamp(S.page, 1, BOOK.pages); render(); schedulePosSave(); }
 }
 
@@ -1415,7 +1488,12 @@ async function boot() {
   document.title = '전기기사 치트키 2027 · PC';
   $('#homeBtn').onclick = goHome;
   $('#tocBtn').onclick = () => {
-    if (S.view === 'read' && tocPanelFits() && !window.ytOn) { tocPanelOpen = !tocPanelOpen; render(); return; }
+    /* 유튜브 칸이 열려 있을 때는 영상 밑 목차를, 아니면 오른쪽 목차 패널을 접고 편다 */
+    if (S.view === 'read' && (window.ytOn || tocPanelFits())) {
+      if (window.ytOn) ytTocOpen = !ytTocOpen;
+      else tocPanelOpen = !tocPanelOpen;
+      render(); return;
+    }
     openDrawer();
   };
   $('#wrongBtn').onclick = openWrong;
@@ -1466,7 +1544,11 @@ async function boot() {
   let rz = null;
   window.addEventListener('resize', () => {
     clearTimeout(rz);
-    rz = setTimeout(() => { if (S.view === 'read' && BOOK.doc) paintSpread(); }, 140);
+    rz = setTimeout(() => {
+      if (S.view !== 'read' || !BOOK.doc) return;
+      if (syncSpread(true)) render();          /* 폭이 기준을 넘나들면 쪽 수를 바꿔 다시 그린다 */
+      else paintSpread();
+    }, 140);
   });
 
   /* 전체화면 상태가 바뀌면(버튼·F키·Esc·브라우저 메뉴 어떤 경로든) 버튼 표시를 맞춘다 */

@@ -1,17 +1,35 @@
-/* ── 유튜브 같이 보기: 왼쪽 2/3 교재 · 오른쪽 1/3 영상 ── */
-.ytpane{position:fixed;top:var(--hdr);right:0;bottom:0;width:var(--ytw,40vw);z-index:30;display:flex;flex-direction:column;gap:10px;
-  padding:12px;background:var(--card);border-left:1px solid var(--line);overflow:auto}
+/* ── 유튜브 같이 보기: 왼쪽 교재 · 오른쪽 영상 칸(위: 주소·영상 / 아래: 목차) ── */
+.ytpane{position:fixed;top:var(--hdr);right:0;bottom:0;width:var(--ytw,40vw);z-index:30;
+  display:flex;flex-direction:column;gap:0;padding:0;background:var(--card);border-left:1px solid var(--line);overflow:hidden}
 body.yt-on #stage{margin-right:var(--ytw,40vw)}
 .ytgrip{position:fixed;top:var(--hdr);bottom:0;right:calc(var(--ytw,40vw) - 5px);width:10px;z-index:31;cursor:col-resize;touch-action:none}
 .ytgrip::after{content:'';position:absolute;left:3px;top:calc(50% - 28px);width:4px;height:56px;border-radius:4px;background:var(--mut);opacity:.6}
 .ytgrip:hover::after,.ytgrip.drag::after{background:var(--coral);opacity:1}
 body.yt-drag{user-select:none;cursor:col-resize}
 body.yt-drag .ytbox iframe{pointer-events:none}
+
+/* 위쪽 고정: 주소 입력폼 + 영상 + '유튜브에서 열기' (flex-shrink:0 — 줄어들지 않는다) */
+.yt-top{flex:0 0 auto;display:flex;flex-direction:column;gap:10px;padding:12px 12px 11px;min-height:0}
 .ytpane form{display:flex;gap:6px}
 .ytpane input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px}
 .ytpane .btn{flex:0 0 auto}
-.ytbox{aspect-ratio:16/9;flex:0 0 auto;background:#000;border-radius:10px;overflow:hidden;display:grid;place-items:center;color:#bbb;font-size:13px;text-align:center}
+.ytbox{aspect-ratio:16/9;flex:0 0 auto;max-height:52vh;background:#000;border-radius:10px;overflow:hidden;display:grid;place-items:center;color:#bbb;font-size:13px;text-align:center}
 .ytbox iframe{width:100%;height:100%;border:0}
 .ytpane a{color:var(--coral2);font-size:13px;font-weight:700}
 .ytpane p{margin:0;font-size:12px;color:var(--mut)}
+
+/* 구분선 밑 남은 세로 공간 = 목차(안에서 따로 스크롤) */
+.ytsep{flex:0 0 auto;height:1px;background:var(--line)}
+.yttoc{flex:1 1 auto;min-height:0;display:flex;overflow:hidden;background:var(--card)}
+.yttoc .rtoc-panel{
+  flex:1 1 auto;width:100%;height:100%;min-width:0;min-height:0;
+  display:flex;flex-direction:column;overflow:hidden;border-left:0;background:transparent
+}
+.yttoc .rtoc-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.yttoc .rtoc-head{padding-top:9px}
+/* 낮은 화면에서도 목차가 보이게: 영상 높이를 줄이고, 상단 바와 겹치는 '현재 위치' 카드는 숨긴다 */
+.yttoc .rtoc-cur{display:none}
+.ytpane:has(#ytToc:not([hidden])) .ytbox{max-height:max(180px,min(52vh,calc(100vh - 440px)))}
+@media (max-height:760px){.yttoc .rtoc-head{padding-top:4px;padding-bottom:4px}}
+
 @media print{.ytpane,.ytgrip{display:none!important}body.yt-on #stage{margin-right:0}}
