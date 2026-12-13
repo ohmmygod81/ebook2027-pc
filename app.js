@@ -261,7 +261,10 @@ async function mergeFromServer() {
     if (!b) continue;
     if (!a || (b.ts || 0) > (a.ts || 0)) { S.q[id] = normRec(b); merged++; }
   }
-  if (o.stars) for (const k in o.stars) if (o.stars[k]) S.stars[k] = 1;
+  if (o.stars) for (const k in o.stars) {
+    if (!o.stars[k]) { if (!(k in S.stars)) S.stars[k] = 0; }
+    else if (S.stars[k] !== 0) S.stars[k] = 1;      /* 여기서 푼 별표(0)는 되살리지 않는다 */
+  }
   return merged;
 }
 async function syncPull() {
@@ -782,9 +785,9 @@ function viewLib() {
     <div class="lib-hero">
       <div class="lib-kick">2027 개정판 · 전기기사 필기 · PC 1·2·3쪽 보기</div>
       <h2 class="lib-title">치트키 전자책 + 회독 기출</h2>
-      <p class="lib-sub">이론 ${BOOK.pages}쪽 · CheatKey ${STAT.keys}개 · 기출 ${o.total}문제</p>
+      <p class="lib-sub">이론 ${BOOK.pages}쪽 · CheatKey ${STAT.keys}개 · 치트키 기출 ${o.total}문제</p>
       <div class="lib-stats">
-        <div><b>${o.total}</b><span>기출 문제</span></div>
+        <div><b>${o.total}</b><span>치트키 기출</span></div>
         <div><b>${o.seen}</b><span>${S.cycle}싸이클 푼 문제</span></div>
         <div><b>${o.no + o.maybe}</b><span>다시 볼 문제</span></div>
         <div><b>${BOOK.pages}</b><span>이론 쪽수</span></div>

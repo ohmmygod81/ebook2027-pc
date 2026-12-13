@@ -34,7 +34,7 @@ window.CBT = (function () {
   const CYC_LEGEND = '<div class="cyc-legend"><span class="lg">회독</span> <b class="m-ok">O</b> 맞춤 · <b class="m-mb">△</b> 애매 · <b class="m-no">✕</b> 틀림</div>';
 
   /* ── 상태 ── */
-  const C = { ex: '', subj: 0, st: 'all', wf: 'wrong', scope: 'ck', q: {}, stars: {}, memo: {} };
+  const C = { ex: '', subj: 0, st: 'all', wf: 'wrong', scope: 'ck', q: {}, stars: {}, memo: {}, del: {} };
   let H = { getCycle: () => 1, setCycle: () => {}, render: () => {}, saveState: () => {}, toast: () => {} };
   let ready = false;
   let memoEdit = {};
@@ -64,13 +64,14 @@ window.CBT = (function () {
       C.q = o.q || {};
       C.stars = o.stars || {};
       C.memo = o.memo || {};
+      C.del = o.del || {};
     } catch (e) { /* 저장값이 깨져도 빈 기록으로 시작 */ }
   }
   let saveTimer = 0, syncTimer = 0;
   function saveLocal() {
     if (store === 'memory') return;
     try {
-      localStorage.setItem(LS, JSON.stringify({ ex: C.ex, subj: C.subj, st: C.st, wf: C.wf, scope: C.scope, q: C.q, stars: C.stars, memo: C.memo }));
+      localStorage.setItem(LS, JSON.stringify({ ex: C.ex, subj: C.subj, st: C.st, wf: C.wf, scope: C.scope, q: C.q, stars: C.stars, memo: C.memo, del: C.del }));
     } catch (e) { /* 저장 공간 부족 — 기록만 포기하고 계속 */ }
   }
   function save() {
@@ -111,6 +112,7 @@ window.CBT = (function () {
       const a = C.q[k];
       if (!a || (b.ts || 0) > (a.ts || 0)) { C.q[k] = normRec(b); n++; }
     }
+    for (const k in (o.del || {})) if ((o.del[k] || 0) > (C.del[k] || 0)) C.del[k] = o.del[k];
     for (const k in (o.stars || {})) {
       const b = o.stars[k]; if (!b) continue;
       const a = C.stars[k];
@@ -125,6 +127,12 @@ window.CBT = (function () {
       if (a && memoEdit[k]) continue;          /* 지금 이 기기에서 쓰고 있는 메모는 건드리지 않는다 */
       if (!a || bt > at) { C.memo[k] = b; n++; }
     }
+    /* 지운 뒤에 새로 만든 것이 아니면 다시 지운다 */
+    for (const d in C.del) {
+      const k = d.slice(2), map = d[0] === 's' ? C.stars : C.memo, v = map[k];
+      if (!v || (d[0] === 'm' && memoEdit[k])) continue;
+      if ((typeof v === 'number' ? v : (v.ts || 0)) <= C.del[d]) { delete map[k]; n++; }
+    }
     return n;
   }
   async function syncPut() {
@@ -132,7 +140,7 @@ window.CBT = (function () {
       await mergeFromServer();
       const r = await fetch(CBURL, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q: C.q, stars: C.stars, memo: C.memo, at: Date.now() })
+        body: JSON.stringify({ q: C.q, stars: C.stars, memo: C.memo, del: C.del, at: Date.now() })
       });
       if (r.ok && H.onSync) H.onSync('과년도 기출 아이폰·아이패드 동기화됨');
     } catch (e) { /* offline — 다음 저장 때 다시 */ }
@@ -276,7 +284,7 @@ window.CBT = (function () {
         <span class="kh">과년도</span><h2>${esc(labelOf(id))}</h2><span class="cnt">${s.total}문제</span>
       </div>
       <div class="quiz-sub">
-        <span>푼 ${s.seen}/${s.total} · 정답률 ${s.rate}% · ✕${s.no} △${s.maybe}</span>
+        <span id="cxSum">${sumText(s)}</span>
         <button class="hbtn" data-cx-close="1">회차 목록</button>
       </div>
       <div class="cx-fbar">
@@ -394,8 +402,11 @@ window.CBT = (function () {
     if (sbtn) { sbtn.classList.toggle('on', starOn(k)); sbtn.textContent = starOn(k) ? '★' : '☆'; }
     counts();
   }
+  const sumText = s => `푼 ${s.seen}/${s.total} · 정답률 ${s.rate}% · ✕${s.no} △${s.maybe}`;
   function counts() {
     const id = C.ex;
+    const sum = document.getElementById('cxSum');
+    if (sum) sum.textContent = sumText(roundStat(id));
     document.querySelectorAll('#cxSubj [data-cx-subj]').forEach(b => {
       const bd = b.querySelector('.badge');
       if (bd) bd.textContent = subjCount(id, parseInt(b.dataset.cxSubj, 10) || 0);
@@ -595,7 +606,8 @@ window.CBT = (function () {
       const stb2 = closest(t, '[data-cx-star]');
       if (stb2) {
         ev.preventDefault();
-        if (starOn(k)) delete C.stars[k]; else C.stars[k] = Date.now();
+        if (starOn(k)) { delete C.stars[k]; C.del['s:' + k] = Date.now(); }
+        else { C.stars[k] = Date.now(); delete C.del['s:' + k]; }
         save();
         stb2.classList.toggle('on', starOn(k));
         stb2.textContent = starOn(k) ? '★' : '☆';
@@ -609,8 +621,8 @@ window.CBT = (function () {
       if (!t || !t.dataset || !t.dataset.cxMemo) return;
       const k = t.dataset.cxMemo;
       const v = String(t.value || '').slice(0, 200);
-      if (v) C.memo[k] = { t: v, ts: Date.now() };
-      else delete C.memo[k];
+      if (v) { C.memo[k] = { t: v, ts: Date.now() }; delete C.del['m:' + k]; }
+      else { delete C.memo[k]; C.del['m:' + k] = Date.now(); }
       memoEdit[k] = Date.now();
       setTimeout(() => { delete memoEdit[k]; }, 4000);
       save();
@@ -636,7 +648,7 @@ window.CBT = (function () {
      서버(choi_cbt.json)에는 이미 저장돼 있으므로 다음에 풀면 그대로 이어진다. */
   function wipe() {
     C.ex = ''; C.subj = 0; C.st = 'all'; C.wf = 'wrong'; C.scope = 'ck';
-    C.q = {}; C.stars = {}; C.memo = {}; memoEdit = {};
+    C.q = {}; C.stars = {}; C.memo = {}; C.del = {}; memoEdit = {};
     clearTimeout(saveTimer); clearTimeout(syncTimer);
     if (store !== 'memory') { try { localStorage.removeItem(LS); } catch (e) { } }
   }

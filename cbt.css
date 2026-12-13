@@ -39,7 +39,7 @@
 .cx-fbar{display:block;margin:0 0 4px}
 .cx-fbar .cyclebar{display:flex;align-items:center;gap:10px;padding:0 0 8px;flex-wrap:wrap}
 .cx-fbar .cx-cycseg{flex:0 1 auto;display:flex;max-width:560px;min-width:0}
-.cx-fbar .cx-cycseg button{flex:1 1 0;min-width:64px}
+.cx-fbar .cx-cycseg button{white-space:nowrap;flex:1 1 0;min-width:64px}
 .cx-fbar .filters{flex-wrap:wrap;overflow:visible;padding:2px 0 4px}
 .cx-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 4px}
 .cx-nav .btn{flex:0 1 240px;justify-content:center;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
