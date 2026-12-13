@@ -42,6 +42,8 @@
     $('ytBtn').setAttribute('aria-pressed', String(window.ytOn));
     if (window.ytOn) { $('ytWarn').hidden = location.protocol !== 'file:'; $('ytUrl').value = get(); }
     else { $('ytBox').textContent = '영상 주소를 넣고 재생을 눌러 주세요'; $('ytOpen').hidden = true; }  /* 닫으면 소리도 끈다 */
+    /* 영상 칸이 차지한 폭만큼 교재가 좁아졌으니 지금 폭에 맞는 쪽 수(1·2·3)로 맞춘다 */
+    if (window.ebookSpreadSync) window.ebookSpreadSync(true);
     render();
   }
   $('ytBtn').onclick = toggle;
