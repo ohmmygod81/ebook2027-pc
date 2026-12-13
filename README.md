@@ -2,7 +2,7 @@
 
 2027 전기기사 필기 치트키 **전용 PC용 전자책** — 1·2·3쪽 펼침 + 회독 기출 + 과년도 기출 2,200문제.
 
-- 주소: https://ohmmygod81.github.io/ebook2027-pc/  (저장소 `ohmmygod81/ebook2027-pc`) · 버전 `20261213r` (app.css·app.js 캐시만 `20261213s`)
+- 주소: https://ohmmygod81.github.io/ebook2027-pc/  (저장소 `ohmmygod81/ebook2027-pc`) · 버전 `20261213r` (app.css·app.js 캐시 `20261213s` · yt.js 캐시 `20261213t`)
 - 아이폰·아이패드판(`ebook2027`, `ebook2027-iphone`)과 같은 기출 743문제·회독(O·△·✕)·오답노트·
   동기화(`choi_ebook`)를 그대로 쓰고, 이론은 PC 큰 화면에 맞춰 **1쪽 / 2쪽 / 3쪽 펼침**을 고를 수 있다.
 
@@ -166,3 +166,14 @@
 - 파일: `yt-map.js`(신규 표) · `yt.js`(자동 연동·모드 전환) · `yt.css`(상단 바) · `index.html`(영상 칸 구조) ·
   `app.js`(`readq` 화면·`goPages`·`partEndAtView`·`openReadQuiz`·`window.ebookYtState`).
   자동 연동 표 생성기: `work/_ytmap_build/gen_ytmap.py`. 백업: `work/_bak_yt20261213r/`.
+
+## 2026-12-13 밤 2차 수정 — 같은 과목에서는 강의가 끊기지 않게 (`20261213t`, 배포 완료)
+
+- 사용자가 클로드에서 고친 단일 HTML(`ebook2027-pc-322ca11ab58c46ee8ba1fe23110404d2.html`)을 검토해 반영했다.
+  바뀐 파일은 **`yt.js` 하나** — `data.js`·`cbt-data.js`·`cbt.js`·`cbt.css`·`app.js`·`app.css`·`yt-map.js`는 바이트 단위로 그대로다.
+- 자동 연동 규칙 변경: **같은 과목 안에서는 쪽을 넘겨도 보던 강의를 그대로 둔다**(치트키가 바뀌어도 이동하지 않음).
+  과목이 바뀌거나, 오른쪽 목차에서 치트키를 직접 누를 때만 그 구간으로 옮긴다. 책 속 기출(`readq`)에서도 그대로 이어 간다.
+- `mount()`에 500ms 가드(`mountedAt`)를 넣어 같은 주소를 연달아 두 번 여는 것을 막았다.
+- 캐시: `yt.js?v=20261213t` (나머지는 r·s 유지 — 6MB `data.js`·`cbt-data.js`는 다시 받지 않는다).
+- 검증: 로컬(1440·1920)·단일 HTML(`file://`)·라이브에서 콘솔·페이지 오류 0, 743문제·206치트키·360쪽 그대로.
+  스크린샷 `work/_pc_home_test/shots_v20261213t/`. 백업 `work/_bak_yt20261213t/`.

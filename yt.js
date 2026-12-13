@@ -35,9 +35,11 @@
   }
 
   /* ── 영상 넣기 ── */
+  let mountedAt = 0;
   let shownSrc = '';                     /* 지금 iframe에 걸려 있는 주소(같으면 다시 만들지 않는다) */
   function mount(src, url, force) {
-    if (src === shownSrc && !force) return false;
+    if (src === shownSrc && (!force || Date.now() - mountedAt < 500)) return false;   /* 연달아 두 번 여는 것 방지 */
+    mountedAt = Date.now();
     const f = document.createElement('iframe');
     f.src = src;
     f.title = '유튜브 영상';
@@ -63,6 +65,7 @@
   let mode = 'auto';
   try { mode = localStorage.getItem(MODE_KEY) === 'manual' ? 'manual' : 'auto'; } catch (e) { }
   let autoLabel = '';
+  let shownSubj = '';                    /* 지금 틀어 둔 강의의 과목 */
 
   function setLabel(txt, hint) {
     const el = $('ytAuto');
@@ -103,19 +106,15 @@
     if (!window.ytOn) return;
     if (mode === 'manual') return;
     const st = state();
-    /* 책 속 기출을 푸는 동안에는 보던 강의를 그대로 둔다(문제 풀다 영상이 끊기지 않게) */
-    if (st && st.hold && !force && shownSrc) {
-      autoLabel = `${st.name} PART ${pad2(st.part || 0)} 기출${st.partTitle ? ' · ' + st.partTitle : ''}`;
-      setLabel('⚡ 자동 연동 · ' + autoLabel, '기출을 푸는 동안에는 보던 강의가 그대로 이어집니다');
-      return;
-    }
     const t = target(st);
     if (!t) { setLabel('⚡ 자동 연동 · 목차에서 과목·치트키를 고르면 그 강의로 이동합니다'); return; }
     const src = `https://www.youtube.com/embed/${t.vid}?start=${t.sec}&autoplay=1`;
+    /* 같은 과목 안에서는 쪽을 넘겨도 보던 강의를 그대로 둔다. 과목이 바뀌거나 목차에서 치트키를 누를 때만 옮긴다 */
+    if (!force && shownSrc && st.subj === shownSubj) return;
+    shownSubj = st.subj;
     autoLabel = t.label;
-    setLabel('⚡ 자동 연동 · ' + t.label, '지금 보는 과목·치트키의 강의 구간으로 계속 자동 이동합니다');
-    if (!force && src === shownSrc) return;      /* 같은 구간이면 재생을 끊지 않는다 */
-    mount(src, `https://www.youtube.com/watch?v=${t.vid}&t=${t.sec}s`, force);
+    setLabel('⚡ 자동 연동 · ' + t.label, '과목이 바뀌면 그 과목 강의로 자동 이동 · 목차에서 치트키를 누르면 그 구간부터');
+        mount(src, `https://www.youtube.com/watch?v=${t.vid}&t=${t.sec}s`, force);
   }
   window.ebookYtSync = sync;
 
