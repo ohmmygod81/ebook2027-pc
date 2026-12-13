@@ -1,6 +1,6 @@
 /* 📝 과년도 기출 (2019~2026 · 22회차 · 2,200문제) — PC 판
    전자책 app.css 의 색·카드 규칙을 그대로 쓰고, PC 화면에 맞는 것만 더한다.
-   - 문제 카드: #cxlist 에 .qgrid 를 함께 줘서 기출 화면과 같은 다단(1440=2열 · 1920=3열)
+   - 문제 카드: #cxlist 에 .qgrid 를 함께 줘서 기출 화면과 같은 다단(종이교재처럼 2열 고정)
    - 회차 목록: 22개 카드를 2열 → 넓은 화면 3열로
    - 필터 칩은 가로 스크롤 대신 줄바꿈(마우스로 다 보이게) */
 
@@ -46,25 +46,28 @@
 .cx-nav span{flex:0 0 auto}
 
 /* 문제 카드 — 전자책 기출과 같은 모양, 과년도 데이터용 내용만 (#cxlist 가 .qgrid) */
-.cxq .qtext img,.cxq .chs img,.cxq .cx-exp img{
-  max-width:100%;height:auto;display:block;margin:10px auto;max-height:min(38vh,420px);
+.cxq .qtext img{
+  max-width:100%;width:auto;height:auto;display:block;margin:8px 0 4px;max-height:175px;
+}
+.cxq .chs img{
+  max-width:100%;height:auto;display:block;margin:4px auto;max-height:120px;
 }
 .cxq math{font-size:1.02em;display:inline-block;max-width:100%;vertical-align:baseline}
 .cxq math svg{max-width:none}
-.cxq .cx-exp{margin-top:8px;font-size:15px;line-height:1.68;color:var(--ink2)}
-.cxq .cx-exp p{margin:6px 0}
-.cxq .cx-exp img{margin:10px auto}
+.cxq .cx-exp{margin-top:7px;font-size:13.5px;line-height:1.55;color:var(--ink2)}
+.cxq .cx-exp p{margin:4px 0}
+.cxq .cx-exp img{margin:8px auto;max-height:min(38vh,360px)}
 .cx-tip{
-  margin-top:10px;padding:10px 12px;border-radius:11px;background:var(--pink2);
-  font-size:13.5px;line-height:1.6;color:var(--ink2);
+  margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--pink2);
+  font-size:12.5px;line-height:1.55;color:var(--ink2);
 }
-.cx-tip b{color:var(--coral);font-weight:800;margin-right:6px;font-size:11.5px;letter-spacing:.02em}
+.cx-tip b{color:var(--coral);font-weight:800;margin-right:6px;font-size:10.5px;letter-spacing:.02em}
 .cx-tip span{display:inline}
-.cx-memo{display:flex;align-items:center;gap:8px;margin-top:11px;padding-top:10px;border-top:1px dashed var(--line)}
-.cx-memo .lb{font-size:10.5px;font-weight:800;color:var(--mut);letter-spacing:.02em;flex:0 0 auto}
+.cx-memo{display:flex;align-items:center;gap:7px;margin-top:8px;padding-top:7px;border-top:1px dashed var(--line)}
+.cx-memo .lb{font-size:9.5px;font-weight:800;color:var(--mut);letter-spacing:.02em;flex:0 0 auto}
 .cx-memo input{
-  flex:1 1 auto;min-width:0;font:inherit;font-size:13px;color:var(--ink);
-  background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:7px 10px;
+  flex:1 1 auto;min-width:0;font:inherit;font-size:12.5px;color:var(--ink);
+  background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 9px;
 }
 .cx-memo input::placeholder{color:var(--mut)}
 .cx-memo input:focus{outline:none;border-color:var(--coral)}
