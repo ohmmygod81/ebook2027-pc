@@ -1,8 +1,8 @@
 /* ── 유튜브 같이 보기: 왼쪽 교재 · 오른쪽 영상 칸(위: 주소·영상 / 아래: 목차) ── */
-.ytpane{position:fixed;top:var(--hdr);right:0;bottom:0;width:var(--ytw,40vw);z-index:30;
+.ytpane{position:fixed;top:var(--hdr);right:0;bottom:0;width:var(--ytw,55vw);z-index:30;
   display:flex;flex-direction:column;gap:0;padding:0;background:var(--card);border-left:1px solid var(--line);overflow:hidden}
-body.yt-on #stage{margin-right:var(--ytw,40vw)}
-.ytgrip{position:fixed;top:var(--hdr);bottom:0;right:calc(var(--ytw,40vw) - 5px);width:10px;z-index:31;cursor:col-resize;touch-action:none}
+body.yt-on #stage{margin-right:var(--ytw,55vw)}
+.ytgrip{position:fixed;top:var(--hdr);bottom:0;right:calc(var(--ytw,55vw) - 5px);width:10px;z-index:31;cursor:col-resize;touch-action:none}
 .ytgrip::after{content:'';position:absolute;left:3px;top:calc(50% - 28px);width:4px;height:56px;border-radius:4px;background:var(--mut);opacity:.6}
 .ytgrip:hover::after,.ytgrip.drag::after{background:var(--coral);opacity:1}
 body.yt-drag{user-select:none;cursor:col-resize}

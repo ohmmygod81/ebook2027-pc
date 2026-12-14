@@ -171,7 +171,7 @@
 
   /* ── 경계선 끌기: 영상 칸 25~60% ── */
   const grip = $('ytGrip');
-  let pct = 40;
+  let pct = 55;
   function setW(v) { pct = Math.min(60, Math.max(25, v)); document.documentElement.style.setProperty('--ytw', pct + 'vw'); }
   function done() {
     if (!grip.classList.contains('drag')) return;
@@ -179,11 +179,11 @@
     save(WKEY, pct);
     window.dispatchEvent(new Event('resize'));           /* 교재를 새 폭에 맞춰 다시 그린다 */
   }
-  try { setW(parseFloat(localStorage.getItem(WKEY)) || 40); } catch (e) { setW(40); }
+  try { setW(parseFloat(localStorage.getItem(WKEY)) || 55); } catch (e) { setW(55); }
   grip.onpointerdown = e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); grip.classList.add('drag'); document.body.classList.add('yt-drag'); };
   grip.onpointermove = e => { if (grip.classList.contains('drag')) setW((window.innerWidth - e.clientX) / window.innerWidth * 100); };
   grip.onpointerup = grip.onpointercancel = done;
-  grip.ondblclick = () => { grip.classList.add('drag'); setW(40); done(); };
+  grip.ondblclick = () => { grip.classList.add('drag'); setW(55); done(); };
 
   $('ytForm').onsubmit = e => { e.preventDefault(); play($('ytUrl').value); };
   $('ytModeBtn').onclick = () => setMode(mode === 'auto' ? 'manual' : 'auto');
